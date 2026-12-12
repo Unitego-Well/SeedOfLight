@@ -6,6 +6,8 @@ Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，�
 
 ## Java API
 
+服务端在有效工作期间每 10 刻收集 `WorkModifiersEvent`，通过 `add(speed, success)` 按百分点相加。`ResourceDamageEvent` 在独立版理智与灵魂扣除前提供当前余额和待扣数值，负数代表恢复。二者不需要 Curios 或具体内容 Mod 即可订阅。
+
 工具方案独立于常规工作。向 `GatherToolProgramsEvent` 调用 `register(species, program)` 注册默认规则，`effect(id, mode, callback)` 提供效果。在主线程处理 `START`、`TICK`、`FINISH`、`EXPIRE`。瞬发只触发 `FINISH`。返回 `false` 表示拒绝该次操作。不要依赖过期回调清理永久状态，资源重载或玩家离线可能直接中断。`FacilityService.tool` 查询有效方案。
 
 公共契约位于 `org.unitego.seedoflight.api`。在 Mod 构造期间通过 `NeoForge.EVENT_BUS.addListener` 注册事件处理器。不要在静态初始化时取得其他 Mod 的物品或实体实例。
