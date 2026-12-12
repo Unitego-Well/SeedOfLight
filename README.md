@@ -6,6 +6,8 @@ Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，�
 
 ## Java API
 
+`api.volume` 提供球、盒、胶囊、布尔组合、不可变位姿、距离查询与 GPU 打包。独立版 `src/generated/spatial` 是由联调仓 `tools/ExportSpatialApi.java` 重定位的源码快照，构建不读取其他仓库。客户端可监听 `CutEvent`，通过 `submit(ISdfVolumeSubmitter)` 接管一次世界空间切割效果。没有接管者时由内容模块提供基础显示。
+
 `ChallengeRules.Configure` 在独立收容重载时为 `MEMORY`、`TRACE`、`MIRROR` 和 `ORDEAL` 提供 Java 默认值。调用 `get(mode)` 读取、`set(mode, rules)` 替换。数据包按模式 ID 覆盖整条规则，运行中的挑战保留启动时的参数。
 
 生物可实现 `combat.CommandSkills`，在服务端 `commandSkills()` 提供至多 32 个不同 ID 的技能、是否需要敌方目标及剩余冷却刻数。`commandSkill(id, target)` 在执行时再次校验自身状态并返回是否成功，自身技能的 `target` 为自身。翻译键为 `entity_skill.<命名空间>.<路径>`。实体拥有技能状态与冷却，前置不要求收容或任何实体提供者存在。
