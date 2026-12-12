@@ -2,13 +2,17 @@ package org.unitego.seedoflight.api.client;
 
 import com.geckolib.animatable.GeoItem;
 import com.geckolib.constant.DataTickets;
+import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.GeoArmorRenderer;
+import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.GeoRenderState;
+import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
@@ -19,12 +23,17 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.client.ICurioRenderer;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class WearableRenderer<Wearable extends Item & GeoItem> extends GeoArmorRenderer<Wearable, HumanoidRenderState> implements ICurioRenderer {
+	private record Bone(String name, PartPose pose, boolean visible, float translateX, float translateY, float translateZ) {}
+	private record Pose(List<Bone> bones) {}
+	private static final DataTicket<Pose> POSE = DataTicket.create("seed_of_light:equipment_pose", Pose.class);
 	private final Wearable item;
 	private final List<EquipmentSlot> slots;
 
@@ -37,6 +46,33 @@ public final class WearableRenderer<Wearable extends Item & GeoItem> extends Geo
 		});
 		this.item = item;
 		this.slots = List.copyOf(slots);
+	}
+
+	private Pose capture(HumanoidRenderState state, EquipmentSlot slot, HumanoidModel<?> model) {
+		var segments = getSegmentsForSlot(state, slot);
+		var bones = new ArrayList<Bone>(segments.size());
+		for (var segment : segments) {
+			var part = segment.modelPartGetter.apply(model);
+			var pose = part.storePose();
+			var offset = segment.modelPartMatcher.apply(new Vector3f(pose.x(), pose.y(), pose.z()));
+			bones.add(new Bone(getBoneNameForSegment(state, segment), pose, part.visible, offset.x, offset.y, offset.z));
+		}
+		return new Pose(List.copyOf(bones));
+	}
+
+	@SuppressWarnings("rawtypes")
+	@Override public void adjustModelBonesForRender(RenderPassInfo pass, BoneSnapshots snapshots) {
+		var captured = pass.renderState().getGeckolibData(POSE);
+		if (captured == null) return;
+		for (var bone : captured.bones()) {
+			snapshots.get(bone.name()).ifPresent(snapshot -> {
+				var pose = bone.pose();
+				snapshot.setRotX(-pose.xRot()).setRotY(-pose.yRot()).setRotZ(pose.zRot())
+						.setTranslateX(bone.translateX()).setTranslateY(bone.translateY()).setTranslateZ(bone.translateZ())
+						.setScaleX(pose.xScale()).setScaleY(pose.yScale()).setScaleZ(pose.zScale())
+						.skipRender(!bone.visible()).skipChildrenRender(!bone.visible());
+			});
+		}
 	}
 
 	@Override
@@ -56,6 +92,7 @@ public final class WearableRenderer<Wearable extends Item & GeoItem> extends Geo
 				var visual = new HumanoidRenderState();
 				visual.ageInTicks = state.ageInTicks;
 				fillRenderState(item, new RenderData(stack, slot, context.entity(), model), visual, partial);
+				((GeoRenderState) visual).addGeckolibData(POSE, capture(visual, slot, model));
 				((GeoRenderState) visual).addGeckolibData(DataTickets.PACKED_LIGHT, light);
 				performRenderPass(visual, poses, collector, camera, List.of());
 			}
