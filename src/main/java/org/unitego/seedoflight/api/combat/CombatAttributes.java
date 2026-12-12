@@ -5,7 +5,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -15,6 +17,7 @@ public final class CombatAttributes {
 	private static final DeferredRegister<Attribute> REGISTER = DeferredRegister.create(BuiltInRegistries.ATTRIBUTE, "lobecorp");
 	public static final DeferredHolder<Attribute, RangedAttribute> MAX_RATIONALITY = register("max_rationality", 20, 0);
 	public static final DeferredHolder<Attribute, RangedAttribute> MAX_SOUL = register("max_the_soul", 20, 0);
+	public static final DeferredHolder<Attribute, RangedAttribute> DAMAGE_TAKEN = register("damage_taken_multiplier", 1, 0, 1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> WORK_SUCCESS = register("work_success_rate", 0, -1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> WORK_SPEED = register("work_speed", 0, -1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> PHYSICAL = register("physics_vulnerable", 1, -1024);
@@ -27,8 +30,12 @@ public final class CombatAttributes {
 	public static final DeferredHolder<Attribute, RangedAttribute> JUSTICE = register("justice_points", 0, -1024);
 
 	private static DeferredHolder<Attribute, RangedAttribute> register(String name, double base, double minimum) {
+		return register(name, base, minimum, minimum == 0 ? Double.MAX_VALUE : 1024);
+	}
+
+	private static DeferredHolder<Attribute, RangedAttribute> register(String name, double base, double minimum, double maximum) {
 		return REGISTER.register(name, () -> {
-			var attribute = new RangedAttribute("attribute.name.lobecorp." + name, base, minimum, minimum == 0 ? Double.MAX_VALUE : 1024);
+			var attribute = new RangedAttribute("attribute.name.lobecorp." + name, base, minimum, maximum);
 			attribute.setSyncable(true);
 			return attribute;
 		});
@@ -36,10 +43,15 @@ public final class CombatAttributes {
 
 	public static void init(IEventBus bus) {
 		REGISTER.register(bus);
+		NeoForge.EVENT_BUS.addListener((LivingIncomingDamageEvent event) -> {
+			double multiplier = event.getEntity().getAttributeValue(DAMAGE_TAKEN);
+			if (multiplier != 1) event.setAmount((float) Math.min(Float.MAX_VALUE, event.getAmount() * multiplier));
+		});
 		bus.addListener((EntityAttributeModificationEvent event) -> {
+			var shared = List.of(MAX_RATIONALITY, MAX_SOUL, DAMAGE_TAKEN, PHYSICAL, SPIRIT, EROSION, SOUL,
+					FORTITUDE, PRUDENCE, TEMPERANCE, JUSTICE);
 			for (var type : event.getTypes()) {
-				for (var attribute : List.of(MAX_RATIONALITY, MAX_SOUL, PHYSICAL, SPIRIT, EROSION, SOUL,
-						FORTITUDE, PRUDENCE, TEMPERANCE, JUSTICE)) {
+				for (var attribute : shared) {
 					if (!event.has(type, attribute)) event.add(type, attribute);
 				}
 			}

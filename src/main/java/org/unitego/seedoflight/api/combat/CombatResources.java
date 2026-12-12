@@ -34,11 +34,19 @@ public final class CombatResources {
 		var data = target.getPersistentData();
 		long now = target.level().getGameTime();
 		float limit = (float) target.getAttributeValue(maximum);
-		float recovered = Math.max(0, now - data.getLongOr(key + "_tick", now)) / 20F;
-		float current = Math.clamp(data.getFloatOr(key, limit) + recovered, 0, limit);
+		var balances = CombatAttachments.RESOURCES.isBound() ? target.getExistingDataOrNull(CombatAttachments.RESOURCES) : null;
+		long last = data.getLongOr(key + "_tick", now);
+		if (resource == Resource.SOUL && CombatAttachments.RECOVERY.isBound()) {
+			var until = target.getExistingDataOrNull(CombatAttachments.RECOVERY);
+			if (until != null) last = Math.max(last, until);
+		}
+		float initial = balances == null ? data.getFloatOr(key, limit) : balances.current(resource, limit);
+		float current = Math.clamp(initial + Math.max(0, now - last) / 20F, 0, limit);
 		var event = NeoForge.EVENT_BUS.post(new ResourceDamageEvent(target, resource, current, cost));
 		float balance = current - event.damage();
-		data.putFloat(key, Math.clamp(balance, 0, limit));
+		float remaining = Math.clamp(balance, 0, limit);
+		if (balances == null) data.putFloat(key, remaining);
+		else target.setData(CombatAttachments.RESOURCES, balances.with(resource, remaining, limit));
 		data.putLong(key + "_tick", now);
 		return Math.max(0, -balance);
 	}

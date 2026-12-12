@@ -25,5 +25,6 @@
   "attribute.name.lobecorp.the_soul_defense": "Soul Defense",
   "attribute.name.lobecorp.the_soul_vulnerable": "Soul Damage Multiplier",
   "attribute.name.lobecorp.work_speed": "Work Speed",
-  "attribute.name.lobecorp.work_success_rate": "Work Success Rate"
+  "attribute.name.lobecorp.work_success_rate": "Work Success Rate",
+  "attribute.name.lobecorp.damage_taken_multiplier": "Damage Taken Multiplier"
 }

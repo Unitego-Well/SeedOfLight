@@ -25,5 +25,6 @@
   "attribute.name.lobecorp.the_soul_defense": "灵魂防御",
   "attribute.name.lobecorp.the_soul_vulnerable": "灵魂承伤系数",
   "attribute.name.lobecorp.work_speed": "工作速度",
-  "attribute.name.lobecorp.work_success_rate": "工作成功率"
+  "attribute.name.lobecorp.work_success_rate": "工作成功率",
+  "attribute.name.lobecorp.damage_taken_multiplier": "承伤倍率"
 }
