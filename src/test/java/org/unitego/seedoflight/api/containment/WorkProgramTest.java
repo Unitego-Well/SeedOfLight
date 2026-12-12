@@ -11,6 +11,20 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WorkProgramTest {
+	@Test void nestedIncidentOverridesPreserveExistingFacilityDefaults() {
+		var json = JsonParser.parseString("""
+				{"incidents":{"bird_research":41,"blessing_limit":5,"swan_cooldown":60,"meltdown_penalty":9}}
+				""");
+		var rules = FacilityRules.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+		assertEquals(41, rules.incidents().birdResearch());
+		assertEquals(5, rules.incidents().blessingLimit());
+		assertEquals(60, rules.incidents().swanCooldown());
+		assertEquals(3F, rules.incidents().swanDamage());
+		assertEquals(9, rules.incidents().meltdownPenalty());
+		assertEquals(FacilityRules.DEFAULT.hireEmeralds(), rules.hireEmeralds());
+		assertThrows(IllegalArgumentException.class, () -> new FacilityRules.Incidents(0, 0, 1, 1, 0));
+	}
+
 	private static final Identifier TYPE = Identifier.parse("external:custom");
 
 	@Test
