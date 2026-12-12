@@ -1,0 +1,17 @@
+{
+  "values": [
+    "lobecorp:implicit_red_skill",
+    "lobecorp:skill_physics",
+    "lobecorp:skill_spirit",
+    "lobecorp:skill_erosion",
+    "lobecorp:skill_the_soul",
+    "lobecorp:work_retaliation_physics",
+    "lobecorp:work_retaliation_spirit",
+    "lobecorp:work_retaliation_erosion",
+    "lobecorp:work_retaliation_the_soul",
+    "lobecorp:thrown_star_physics",
+    "lobecorp:thrown_star_spirit",
+    "lobecorp:thrown_star_erosion",
+    "lobecorp:thrown_star_the_soul"
+  ]
+}

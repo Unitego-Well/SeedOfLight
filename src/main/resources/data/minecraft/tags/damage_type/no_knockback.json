@@ -1,0 +1,14 @@
+{
+  "values": [
+    "lobecorp:soul_compensation",
+    "lobecorp:continuous_damage",
+    "lobecorp:continuous_damage_physics",
+    "lobecorp:continuous_damage_spirit",
+    "lobecorp:continuous_damage_erosion",
+    "lobecorp:continuous_damage_the_soul",
+    "lobecorp:unowned_work_retaliation_physics",
+    "lobecorp:unowned_work_retaliation_spirit",
+    "lobecorp:unowned_work_retaliation_erosion",
+    "lobecorp:unowned_work_retaliation_the_soul"
+  ]
+}

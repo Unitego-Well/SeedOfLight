@@ -1,0 +1,13 @@
+{
+  "values": [
+    "lobecorp:magic_star",
+    "lobecorp:weapon_star_physics",
+    "lobecorp:weapon_star_spirit",
+    "lobecorp:weapon_star_erosion",
+    "lobecorp:weapon_star_the_soul",
+    "lobecorp:thrown_star_physics",
+    "lobecorp:thrown_star_spirit",
+    "lobecorp:thrown_star_erosion",
+    "lobecorp:thrown_star_the_soul"
+  ]
+}
