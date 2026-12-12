@@ -67,6 +67,7 @@ public interface FacilityService {
 	Optional<WorkStatus> status(ServerPlayer supervisor, UUID facility, UUID unit);
 	Optional<Progress> progress(ServerPlayer supervisor, UUID facility, Identifier species);
 	Optional<WorkProgram> program(Identifier species);
+	default Optional<ToolProgram> tool(Identifier species) { return Optional.empty(); }
 	boolean unlock(ServerPlayer supervisor, UUID facility, Identifier species, Identifier stage);
 	Map<Identifier, ResearchBlueprint> available(ServerPlayer supervisor, UUID facility, Identifier species);
 	boolean manufacture(ServerPlayer supervisor, UUID facility, Identifier id, ResearchBlueprint expected);

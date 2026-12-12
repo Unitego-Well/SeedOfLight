@@ -1,10 +1,12 @@
 # 光之种 Lib · Seed of Light
 
-Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，发布坐标 `org.unitego:SeedOfLight:0.1.2`。无其他业务 Mod 前置。
+Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，发布坐标 `org.unitego:SeedOfLight:0.1.3`。无其他业务 Mod 前置。
 
 使用 `./gradlew classes test` 编译与测试，`runClient`、`runServer` 为独立开发入口。消费项目默认在同级 `SeedOfLight` 目录存在时使用 Gradle 复合构建。没有源码检出时，先在此仓库执行 `./gradlew publishToMavenLocal`，再由业务仓库按版本解析。当前没有预设公共发布仓库。
 
 ## Java API
+
+工具方案独立于常规工作。向 `GatherToolProgramsEvent` 调用 `register(species, program)` 注册默认规则，`effect(id, mode, callback)` 提供效果。在主线程处理 `START`、`TICK`、`FINISH`、`EXPIRE`。瞬发只触发 `FINISH`。返回 `false` 表示拒绝该次操作。不要依赖过期回调清理永久状态，资源重载或玩家离线可能直接中断。`FacilityService.tool` 查询有效方案。
 
 公共契约位于 `org.unitego.seedoflight.api`。在 Mod 构造期间通过 `NeoForge.EVENT_BUS.addListener` 注册事件处理器。不要在静态初始化时取得其他 Mod 的物品或实体实例。
 

@@ -30,6 +30,22 @@ class WorkProgramTest {
 	}
 
 	@Test
+	void toolDefinitionsKeepSeparateModeCheckedCallbacks() {
+		var json = JsonParser.parseString("""
+				{"mode":"BORROWED","duration_ticks":80,"effect":"external:custom"}
+				""");
+		var tool = ToolProgram.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+		var event = new GatherToolProgramsEvent();
+		event.register(TYPE, tool);
+		event.effect(TYPE, tool.mode(), context -> true);
+		assertEquals(ToolProgram.Mode.BORROWED, event.effects().get(TYPE).mode());
+		assertEquals(tool, event.defaults().get(TYPE));
+		assertThrows(IllegalArgumentException.class, () -> event.register(TYPE, tool));
+		assertThrows(IllegalArgumentException.class, () -> event.effect(TYPE, tool.mode(), context -> true));
+		assertThrows(IllegalArgumentException.class, () -> new ToolProgram(tool.mode(), 0, 1, tool.effect(), List.of(), true));
+	}
+
+	@Test
 	void riskRoundTripsAndRejectsInvalidChannelsAndNaN() {
 		var risk = new WorkRisk(3, true, Map.of(WorkRisk.Channel.THE_SOUL, 2F));
 		var encoded = WorkRisk.CODEC.encodeStart(JsonOps.INSTANCE, risk).getOrThrow();
