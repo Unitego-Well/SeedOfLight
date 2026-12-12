@@ -38,6 +38,14 @@ public final class CombatResources {
 		return current(target, resource, spirit ? "containment:rationality" : "containment:soul", limit, balances) / limit;
 	}
 
+	public static void restore(LivingEntity target, Resource resource, float amount) {
+		if (!Float.isFinite(amount) || amount < 0) throw new IllegalArgumentException("Invalid resource recovery");
+		if (amount == 0) return;
+		boolean spirit = resource == Resource.SPIRIT;
+		change(target, resource, spirit ? "containment:rationality" : "containment:soul",
+				spirit ? CombatAttributes.MAX_RATIONALITY : CombatAttributes.MAX_SOUL, -amount);
+	}
+
 	private static float current(LivingEntity target, Resource resource, String key, float limit, CombatAttachments.Balances balances) {
 		var data = target.getPersistentData();
 		long now = target.level().getGameTime();
@@ -52,6 +60,10 @@ public final class CombatResources {
 
 	private static float drain(LivingEntity target, Resource resource, String key, Holder<Attribute> maximum, float cost) {
 		if (cost <= 0) return 0;
+		return change(target, resource, key, maximum, cost);
+	}
+
+	private static float change(LivingEntity target, Resource resource, String key, Holder<Attribute> maximum, float cost) {
 		var data = target.getPersistentData();
 		float limit = (float) target.getAttributeValue(maximum);
 		var balances = SeedOfLight.STANDALONE ? target.getExistingDataOrNull(CombatAttachments.RESOURCES) : null;
