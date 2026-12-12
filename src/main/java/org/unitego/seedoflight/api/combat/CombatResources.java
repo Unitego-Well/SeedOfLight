@@ -30,25 +30,38 @@ public final class CombatResources {
 		return (float) Math.min(Float.MAX_VALUE, amount * Math.max(0, target.getAttributeValue(vulnerability)));
 	}
 
-	private static float drain(LivingEntity target, Resource resource, String key, Holder<Attribute> maximum, float cost) {
-		if (cost <= 0) return 0;
+	public static float fraction(LivingEntity target, Resource resource) {
+		boolean spirit = resource == Resource.SPIRIT;
+		float limit = (float) target.getAttributeValue(spirit ? CombatAttributes.MAX_RATIONALITY : CombatAttributes.MAX_SOUL);
+		if (!(limit > 0)) return 0;
+		var balances = SeedOfLight.STANDALONE ? target.getExistingDataOrNull(CombatAttachments.RESOURCES) : null;
+		return current(target, resource, spirit ? "containment:rationality" : "containment:soul", limit, balances) / limit;
+	}
+
+	private static float current(LivingEntity target, Resource resource, String key, float limit, CombatAttachments.Balances balances) {
 		var data = target.getPersistentData();
 		long now = target.level().getGameTime();
-		float limit = (float) target.getAttributeValue(maximum);
-		var balances = SeedOfLight.STANDALONE ? target.getExistingDataOrNull(CombatAttachments.RESOURCES) : null;
 		long last = data.getLongOr(key + "_tick", now);
 		if (resource == Resource.SOUL && SeedOfLight.STANDALONE) {
 			var until = target.getExistingDataOrNull(CombatAttachments.RECOVERY);
 			if (until != null) last = Math.max(last, until);
 		}
 		float initial = balances == null ? data.getFloatOr(key, limit) : balances.current(resource, limit);
-		float current = Math.clamp(initial + Math.max(0, now - last) / 20F, 0, limit);
+		return Math.clamp(initial + Math.max(0, now - last) / 20F, 0, limit);
+	}
+
+	private static float drain(LivingEntity target, Resource resource, String key, Holder<Attribute> maximum, float cost) {
+		if (cost <= 0) return 0;
+		var data = target.getPersistentData();
+		float limit = (float) target.getAttributeValue(maximum);
+		var balances = SeedOfLight.STANDALONE ? target.getExistingDataOrNull(CombatAttachments.RESOURCES) : null;
+		float current = current(target, resource, key, limit, balances);
 		var event = NeoForge.EVENT_BUS.post(new ResourceDamageEvent(target, resource, current, cost));
 		float balance = current - event.damage();
 		float remaining = Math.clamp(balance, 0, limit);
 		if (balances == null) data.putFloat(key, remaining);
 		else target.setData(CombatAttachments.RESOURCES, balances.with(resource, remaining, limit));
-		data.putLong(key + "_tick", now);
+		data.putLong(key + "_tick", target.level().getGameTime());
 		return Math.max(0, -balance);
 	}
 }
