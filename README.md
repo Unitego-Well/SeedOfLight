@@ -1,12 +1,14 @@
 # 光之种 Lib · Seed of Light
 
-Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，发布坐标 `org.unitego:SeedOfLight:0.1.3`。无其他业务 Mod 前置。
+Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，发布坐标 `org.unitego:SeedOfLight:0.1.4`。无其他业务 Mod 前置。
 
 使用 `./gradlew classes test` 编译与测试，`runClient`、`runServer` 为独立开发入口。消费项目默认在同级 `SeedOfLight` 目录存在时使用 Gradle 复合构建。没有源码检出时，先在此仓库执行 `./gradlew publishToMavenLocal`，再由业务仓库按版本解析。当前没有预设公共发布仓库。
 
 ## Java API
 
 `FacilityRules.Configure` 在独立设施规则重载时触发。用 `rules()` 读取当前默认值，`set(new FacilityRules(...))` 提供新的默认值，数据包优先。`EmployeeEquipmentEvent` 在主管潜行操作自己员工时触发，装备提供者成功处理后调用 `complete()`；其他监听器先检查 `handled()` 避免重复交换。
+
+`combat.CombatResources.resolve` 处理独立版工作反击和技能的四色倍率、精神与灵魂扣除，返回仍须结算的生命伤害。`combat.EquipmentComponents` 注册旧强化等级、来源 UUID、危险等级等原 ID；旧技能、通道、条件与待处理项以复合数据保留，保留字段不表示已运行旧版行为。旧宿主在场时不注册这些类型。
 
 `api.client.WearableRenderer` 仅供安装 GeckoLib 与 Curios 的客户端调用，按指定模型和原版部位绘制穿戴物。前置使用 `compileOnly` 编译这一适配器，不在服务端、单装前置或单装收容时注册它，消费者自行声明第三方运行依赖。
 
