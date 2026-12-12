@@ -1,6 +1,6 @@
 # 光之种 Lib · Seed of Light
 
-Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，发布坐标 `org.unitego:SeedOfLight:0.1.0`。无其他业务 Mod 前置。
+Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，发布坐标 `org.unitego:SeedOfLight:0.1.1`。无其他业务 Mod 前置。
 
 使用 `./gradlew classes test` 编译与测试，`runClient`、`runServer` 为独立开发入口。消费项目默认在同级 `SeedOfLight` 目录存在时使用 Gradle 复合构建。没有源码检出时，先在此仓库执行 `./gradlew publishToMavenLocal`，再由业务仓库按版本解析。当前没有预设公共发布仓库。
 
@@ -11,6 +11,8 @@ Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，�
 - `combat.EquipmentDamageEvent`：装备基础伤害已确定时，用 `apply(wearer, weapon, amount)` 统一结算一次。监听器可检查物品与穿戴者，调用 `setAmount` 调整结果。未安装任何联动时保留原值。
 - `combat.CombatAttributes`：精神、灵魂、工作速度、成功率和四色承伤属性。保留已有 `lobecorp` 注册 ID。原 `CombatData`、`CombatMemory`、`CombatPolicy`、`ICombatant` 保留 Java 包名与 `combat_relations` 存档键。
 - `containment.GatherAbnormalitiesEvent`：Java 扩展可注册工作档案。`collect()` 返回已安装提供者的快照，不要求安装任何内置内容包。
+- `containment.GatherWorkProgramsEvent`：通过 `register(species, program)` 提供工作偏好、产量和有序研究阶段。同 ID 的数据包可覆盖 Java 默认值。只有档案而没有工作方案的对象不会自动开始常规工作。
+- `containment.FacilityService.find(server)`：在服务端线程取得可选的独立设施服务。未装 Containment 或由旧 `lobecorp` 持有设施时返回空。服务不可跨服务器复用；调用方保存设施 UUID，不要持久化 Java 服务对象。
 - `containment.GatherWorkRewardsEvent`：每次服务器资源重载重新收集。可注册 `WorkReward`，也可直接注册 Java 回调。`GatherBlueprintsEvent` 接收 `ResearchBlueprint`。Java 同类规则 ID 不可重复；同 ID 数据包覆盖 Java 默认值。
 - `containment.WorkCompletedEvent.post(context, output)`：工作流程在服务端成功结算后调用一次。`output` 接收独立物品栈，调用方决定进背包或投递。`QueryBlueprintsEvent.lookup(server, species)` 在没有收容服务时返回空表。
 
@@ -26,5 +28,23 @@ NeoForge.EVENT_BUS.addListener((GatherWorkRewardsEvent event) -> {
 ```
 
 示例使用 `net.minecraft.resources.Identifier`、`net.minecraft.world.item.ItemStack`、`net.minecraft.world.item.Items`、`net.neoforged.neoforge.common.NeoForge` 和 `org.unitego.seedoflight.api.containment.GatherWorkRewardsEvent`。不要跨重载持有旧服务器、实体或资源对象。
+
+## 独立设施的调用顺序
+
+在服务端使用 `org.unitego.seedoflight.api.containment` 包中的类型。以下示例注册一个新工作方案，不需要引用异想体或收容实现类：
+
+```java
+NeoForge.EVENT_BUS.addListener((GatherWorkProgramsEvent event) -> {
+    var stage = new WorkProgram.Stage(Identifier.parse("example:observation"), 4,
+            List.of(Identifier.parse("example:crystal")));
+    event.register(Identifier.parse("example:orchid"), new WorkProgram(10,
+            Map.of(Identifier.parse("example:study"), 0.75), List.of(stage), 1, 1, true));
+});
+```
+
+1. `create(supervisor)` 建立设施，保存返回的 UUID。`beginShift(supervisor, facility, target)` 要求目标为正数。
+2. `start(supervisor, worker, assignment, site)` 开始一个已通过站点检查的任务。`Assignment` 包含设施 UUID、单元 UUID、标本占用版本、物种 ID 和工作类型。`Site.validate` 由站点实现，必须校验实际房间、标本归属、占用版本、员工权限及距离。不能信任客户端上传的状态或直接传入恒真的回调。
+3. `status` 读取进度。站点返回 `ACTIVE` 推进，`PAUSED` 保留，`LEFT` 结算已完成箱格但不发礼物，`INVALID` 取消。`cancel` 主动取消。服务负责投递，调用者不能再手动发布一次 `WorkCompletedEvent`。
+4. `progress` 读取研究点和能源；`unlock` 依次解锁阶段；`settleShift` 达标后结算，`terminateShift` 按指定非负惩罚终止并保留研究进度。`available` 返回已解锁且物品有效的蓝图。将所选 ID 和对应的 `ResearchBlueprint` 原值传给 `manufacture`；重载导致配方变化时，须重新查询。
 
 此版本为迁移阶段。旧整合项目依然提供完整战斗技能、动画和部分属性注册；本仓库尚不是它的全部运行时替代品。
