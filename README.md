@@ -6,6 +6,8 @@ Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，�
 
 ## Java API
 
+`FacilityRules.Configure` 在独立设施规则重载时触发。用 `rules()` 读取当前默认值，`set(new FacilityRules(...))` 提供新的默认值，数据包优先。`EmployeeEquipmentEvent` 在主管潜行操作自己员工时触发，装备提供者成功处理后调用 `complete()`；其他监听器先检查 `handled()` 避免重复交换。
+
 `api.client.WearableRenderer` 仅供安装 GeckoLib 与 Curios 的客户端调用，按指定模型和原版部位绘制穿戴物。前置使用 `compileOnly` 编译这一适配器，不在服务端、单装前置或单装收容时注册它，消费者自行声明第三方运行依赖。
 
 服务端在有效工作期间每 10 刻收集 `WorkModifiersEvent`，通过 `add(speed, success)` 按百分点相加。`ResourceDamageEvent` 在独立版理智与灵魂扣除前提供当前余额和待扣数值，负数代表恢复。二者不需要 Curios 或具体内容 Mod 即可订阅。
