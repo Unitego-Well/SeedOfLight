@@ -21,6 +21,10 @@ public final class CombatAttributes {
 	public static final DeferredHolder<Attribute, RangedAttribute> SPIRIT = register("spirit_vulnerable", 1, -1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> EROSION = register("erosion_vulnerable", 1.5, -1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> SOUL = register("the_soul_vulnerable", 2, -1024);
+	public static final DeferredHolder<Attribute, RangedAttribute> FORTITUDE = register("fortitude_points", 0, -1024);
+	public static final DeferredHolder<Attribute, RangedAttribute> PRUDENCE = register("prudence_points", 0, -1024);
+	public static final DeferredHolder<Attribute, RangedAttribute> TEMPERANCE = register("temperance_points", 0, -1024);
+	public static final DeferredHolder<Attribute, RangedAttribute> JUSTICE = register("justice_points", 0, -1024);
 
 	private static DeferredHolder<Attribute, RangedAttribute> register(String name, double base, double minimum) {
 		return REGISTER.register(name, () -> {
@@ -34,7 +38,8 @@ public final class CombatAttributes {
 		REGISTER.register(bus);
 		bus.addListener((EntityAttributeModificationEvent event) -> {
 			for (var type : event.getTypes()) {
-				for (var attribute : List.of(MAX_RATIONALITY, MAX_SOUL, PHYSICAL, SPIRIT, EROSION, SOUL)) {
+				for (var attribute : List.of(MAX_RATIONALITY, MAX_SOUL, PHYSICAL, SPIRIT, EROSION, SOUL,
+						FORTITUDE, PRUDENCE, TEMPERANCE, JUSTICE)) {
 					if (!event.has(type, attribute)) event.add(type, attribute);
 				}
 			}
