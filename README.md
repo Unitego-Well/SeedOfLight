@@ -6,6 +6,8 @@ Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，�
 
 ## Java API
 
+`api.client.WearableRenderer` 仅供安装 GeckoLib 与 Curios 的客户端调用，按指定模型和原版部位绘制穿戴物。前置使用 `compileOnly` 编译这一适配器，不在服务端、单装前置或单装收容时注册它，消费者自行声明第三方运行依赖。
+
 服务端在有效工作期间每 10 刻收集 `WorkModifiersEvent`，通过 `add(speed, success)` 按百分点相加。`ResourceDamageEvent` 在独立版理智与灵魂扣除前提供当前余额和待扣数值，负数代表恢复。二者不需要 Curios 或具体内容 Mod 即可订阅。
 
 工具方案独立于常规工作。向 `GatherToolProgramsEvent` 调用 `register(species, program)` 注册默认规则，`effect(id, mode, callback)` 提供效果。在主线程处理 `START`、`TICK`、`FINISH`、`EXPIRE`。瞬发只触发 `FINISH`。返回 `false` 表示拒绝该次操作。不要依赖过期回调清理永久状态，资源重载或玩家离线可能直接中断。`FacilityService.tool` 查询有效方案。
