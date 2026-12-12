@@ -6,6 +6,8 @@ Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，�
 
 ## Java API
 
+`ChallengeRules.Configure` 在独立收容重载时为 `MEMORY`、`TRACE`、`MIRROR` 和 `ORDEAL` 提供 Java 默认值。调用 `get(mode)` 读取、`set(mode, rules)` 替换。数据包按模式 ID 覆盖整条规则，运行中的挑战保留启动时的参数。
+
 生物可实现 `combat.CommandSkills`，在服务端 `commandSkills()` 提供至多 32 个不同 ID 的技能、是否需要敌方目标及剩余冷却刻数。`commandSkill(id, target)` 在执行时再次校验自身状态并返回是否成功，自身技能的 `target` 为自身。翻译键为 `entity_skill.<命名空间>.<路径>`。实体拥有技能状态与冷却，前置不要求收容或任何实体提供者存在。
 
 `combat.Remains.capture(level, mob)` 返回未加入世界的快照实体，调用方决定哪些生物死亡后需要保留以及何时 `level.addFreshEntity`。保留旧 `entity_corpse` 的 `OwnerEntity` 和 `HordeCleanupAt`，`snapshot()` 返回服务端数据副本。客户端只接收生物类型、缩放、同步字段和可见装备。不自动为所有生物创建快照，不会自动复活原生物。
