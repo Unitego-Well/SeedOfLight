@@ -7,7 +7,11 @@ import net.minecraft.util.StringRepresentable;
 import java.util.Locale;
 import java.util.Map;
 
-public record WorkRisk(int counter, boolean escapable, Map<Channel, Float> retaliation) {
+public record WorkRisk(int counter, boolean escapable, Map<Channel, Float> retaliation, int rating) {
+	public WorkRisk(int counter, boolean escapable, Map<Channel, Float> retaliation) {
+		this(counter, escapable, retaliation, 1);
+	}
+
 	public enum Channel implements StringRepresentable {
 		PHYSICS, SPIRIT, EROSION, THE_SOUL;
 
@@ -19,12 +23,13 @@ public record WorkRisk(int counter, boolean escapable, Map<Channel, Float> retal
 			Codec.INT.optionalFieldOf("counter", 0).forGetter(WorkRisk::counter),
 			Codec.BOOL.optionalFieldOf("escapable", false).forGetter(WorkRisk::escapable),
 			Codec.unboundedMap(StringRepresentable.fromEnum(Channel::values), Codec.FLOAT)
-					.optionalFieldOf("retaliation", Map.of()).forGetter(WorkRisk::retaliation)
+					.optionalFieldOf("retaliation", Map.of()).forGetter(WorkRisk::retaliation),
+			Codec.intRange(1, 5).optionalFieldOf("rating", 1).forGetter(WorkRisk::rating)
 	).apply(fields, WorkRisk::new));
 
 	public WorkRisk {
 		retaliation = Map.copyOf(retaliation);
-		if (counter < 0 || retaliation.values().stream().anyMatch(value -> !Float.isFinite(value) || value < 0)) {
+		if (rating < 1 || rating > 5 || counter < 0 || retaliation.values().stream().anyMatch(value -> !Float.isFinite(value) || value < 0)) {
 			throw new IllegalArgumentException("Invalid work risk");
 		}
 	}

@@ -47,6 +47,8 @@ class WorkProgramTest {
 
 	@Test
 	void riskRoundTripsAndRejectsInvalidChannelsAndNaN() {
+		assertEquals(1, WorkRisk.NONE.rating());
+		assertThrows(IllegalArgumentException.class, () -> new WorkRisk(0, false, Map.of(), 6));
 		var risk = new WorkRisk(3, true, Map.of(WorkRisk.Channel.THE_SOUL, 2F));
 		var encoded = WorkRisk.CODEC.encodeStart(JsonOps.INSTANCE, risk).getOrThrow();
 		assertEquals(risk, WorkRisk.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow());
