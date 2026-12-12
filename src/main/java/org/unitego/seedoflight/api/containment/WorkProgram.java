@@ -7,9 +7,14 @@ import net.minecraft.resources.Identifier;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public record WorkProgram(int boxes, Map<Identifier, Double> preferences, List<Stage> stages,
-                          int energyPerBox, int pointsPerBox, boolean enabled) {
+                          int energyPerBox, int pointsPerBox, boolean enabled, WorkRisk risk) {
+	public WorkProgram(int boxes, Map<Identifier, Double> preferences, List<Stage> stages,
+	                   int energyPerBox, int pointsPerBox, boolean enabled) {
+		this(boxes, preferences, stages, energyPerBox, pointsPerBox, enabled, WorkRisk.NONE);
+	}
 	public record Stage(Identifier id, long points, List<Identifier> blueprints) {
 		public static final Codec<Stage> CODEC = RecordCodecBuilder.create(fields -> fields.group(
 				Identifier.CODEC.fieldOf("id").forGetter(Stage::id),
@@ -29,10 +34,12 @@ public record WorkProgram(int boxes, Map<Identifier, Double> preferences, List<S
 			Stage.CODEC.listOf().optionalFieldOf("research_stages", List.of()).forGetter(WorkProgram::stages),
 			Codec.INT.optionalFieldOf("energy_per_box", 1).forGetter(WorkProgram::energyPerBox),
 			Codec.INT.optionalFieldOf("points_per_box", 1).forGetter(WorkProgram::pointsPerBox),
-			Codec.BOOL.optionalFieldOf("enabled", true).forGetter(WorkProgram::enabled)
+			Codec.BOOL.optionalFieldOf("enabled", true).forGetter(WorkProgram::enabled),
+			WorkRisk.CODEC.optionalFieldOf("risk", WorkRisk.NONE).forGetter(WorkProgram::risk)
 	).apply(fields, WorkProgram::new));
 
 	public WorkProgram {
+		Objects.requireNonNull(risk);
 		preferences = Map.copyOf(preferences);
 		stages = List.copyOf(stages);
 		if (boxes < 1 || boxes > 4096 || energyPerBox < 0 || pointsPerBox < 0) {

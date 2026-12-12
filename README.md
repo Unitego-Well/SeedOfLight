@@ -1,6 +1,6 @@
 # 光之种 Lib · Seed of Light
 
-Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，发布坐标 `org.unitego:SeedOfLight:0.1.1`。无其他业务 Mod 前置。
+Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，发布坐标 `org.unitego:SeedOfLight:0.1.2`。无其他业务 Mod 前置。
 
 使用 `./gradlew classes test` 编译与测试，`runClient`、`runServer` 为独立开发入口。消费项目默认在同级 `SeedOfLight` 目录存在时使用 Gradle 复合构建。没有源码检出时，先在此仓库执行 `./gradlew publishToMavenLocal`，再由业务仓库按版本解析。当前没有预设公共发布仓库。
 
@@ -12,6 +12,7 @@ Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，�
 - `combat.CombatAttributes`：精神、灵魂、工作速度、成功率和四色承伤属性。保留已有 `lobecorp` 注册 ID。原 `CombatData`、`CombatMemory`、`CombatPolicy`、`ICombatant` 保留 Java 包名与 `combat_relations` 存档键。
 - `containment.GatherAbnormalitiesEvent`：Java 扩展可注册工作档案。`collect()` 返回已安装提供者的快照，不要求安装任何内置内容包。
 - `containment.GatherWorkProgramsEvent`：通过 `register(species, program)` 提供工作偏好、产量和有序研究阶段。同 ID 的数据包可覆盖 Java 默认值。只有档案而没有工作方案的对象不会自动开始常规工作。
+- `containment.WorkRisk`：`WorkProgram` 的可选第七个参数，原六参构造器默认无风险。`WorkIncidentEvent.Retaliation` 提供反击前的上下文、标本与四色数值，监听器可取消默认处理。`WorkIncidentEvent` 通知标本出逃或重新收容，实体提供方决定响应行为。
 - `containment.FacilityService.find(server)`：在服务端线程取得可选的独立设施服务。未装 Containment 或由旧 `lobecorp` 持有设施时返回空。服务不可跨服务器复用；调用方保存设施 UUID，不要持久化 Java 服务对象。
 - `containment.GatherWorkRewardsEvent`：每次服务器资源重载重新收集。可注册 `WorkReward`，也可直接注册 Java 回调。`GatherBlueprintsEvent` 接收 `ResearchBlueprint`。Java 同类规则 ID 不可重复；同 ID 数据包覆盖 Java 默认值。
 - `containment.WorkCompletedEvent.post(context, output)`：工作流程在服务端成功结算后调用一次。`output` 接收独立物品栈，调用方决定进背包或投递。`QueryBlueprintsEvent.lookup(server, species)` 在没有收容服务时返回空表。

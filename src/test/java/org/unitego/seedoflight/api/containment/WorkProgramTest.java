@@ -30,6 +30,16 @@ class WorkProgramTest {
 	}
 
 	@Test
+	void riskRoundTripsAndRejectsInvalidChannelsAndNaN() {
+		var risk = new WorkRisk(3, true, Map.of(WorkRisk.Channel.THE_SOUL, 2F));
+		var encoded = WorkRisk.CODEC.encodeStart(JsonOps.INSTANCE, risk).getOrThrow();
+		assertEquals(risk, WorkRisk.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow());
+		assertTrue(WorkRisk.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"retaliation\":{\"other\":2}}")).isError());
+		assertThrows(IllegalArgumentException.class, () -> new WorkRisk(-1, false, Map.of()));
+		assertThrows(IllegalArgumentException.class, () -> new WorkRisk(1, true, Map.of(WorkRisk.Channel.SPIRIT, Float.NaN)));
+	}
+
+	@Test
 	void rejectsInvalidYieldsDuplicateStagesAndNonFiniteChances() {
 		var stage = new WorkProgram.Stage(TYPE, 0, List.of());
 		assertThrows(IllegalArgumentException.class, () -> new WorkProgram(0, Map.of(TYPE, 1.0), List.of(), 1, 1, true));
