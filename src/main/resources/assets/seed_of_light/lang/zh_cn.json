@@ -26,5 +26,7 @@
   "attribute.name.lobecorp.the_soul_vulnerable": "灵魂承伤系数",
   "attribute.name.lobecorp.work_speed": "工作速度",
   "attribute.name.lobecorp.work_success_rate": "工作成功率",
+  "entity.lobecorp.entity_corpse": "实体尸体",
+  "entity.lobecorp.entity_corpse.display_name": "%s尸体",
   "attribute.name.lobecorp.damage_taken_multiplier": "承伤倍率"
 }

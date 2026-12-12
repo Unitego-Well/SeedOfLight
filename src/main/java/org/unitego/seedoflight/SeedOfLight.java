@@ -6,15 +6,18 @@ import net.neoforged.fml.common.Mod;
 import org.unitego.seedoflight.api.combat.CombatAttributes;
 import org.unitego.seedoflight.api.combat.CombatAttachments;
 import org.unitego.seedoflight.api.combat.EquipmentComponents;
+import org.unitego.seedoflight.api.combat.Remains;
 
 @Mod(SeedOfLight.ID)
 public final class SeedOfLight {
 	public static final String ID = "seed_of_light";
+	public static final boolean STANDALONE = !ModList.get().isLoaded("lobecorp");
 
 	public SeedOfLight(IEventBus bus) {
-		if (!ModList.get().isLoaded("lobecorp")) {
+		if (STANDALONE) {
 			CombatAttributes.init(bus);
 			CombatAttachments.init(bus);
+			Remains.init(bus);
 			EquipmentComponents.init(bus);
 		}
 	}

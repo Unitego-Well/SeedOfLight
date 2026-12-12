@@ -26,5 +26,7 @@
   "attribute.name.lobecorp.the_soul_vulnerable": "Soul Damage Multiplier",
   "attribute.name.lobecorp.work_speed": "Work Speed",
   "attribute.name.lobecorp.work_success_rate": "Work Success Rate",
+  "entity.lobecorp.entity_corpse": "Entity Corpse",
+  "entity.lobecorp.entity_corpse.display_name": "%s Corpse",
   "attribute.name.lobecorp.damage_taken_multiplier": "Damage Taken Multiplier"
 }

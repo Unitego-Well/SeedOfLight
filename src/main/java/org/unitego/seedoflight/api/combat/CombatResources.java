@@ -4,6 +4,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.neoforged.neoforge.common.NeoForge;
+import org.unitego.seedoflight.SeedOfLight;
 import org.unitego.seedoflight.api.combat.ResourceDamageEvent.Resource;
 import org.unitego.seedoflight.api.containment.WorkRisk.Channel;
 
@@ -34,9 +35,9 @@ public final class CombatResources {
 		var data = target.getPersistentData();
 		long now = target.level().getGameTime();
 		float limit = (float) target.getAttributeValue(maximum);
-		var balances = CombatAttachments.RESOURCES.isBound() ? target.getExistingDataOrNull(CombatAttachments.RESOURCES) : null;
+		var balances = SeedOfLight.STANDALONE ? target.getExistingDataOrNull(CombatAttachments.RESOURCES) : null;
 		long last = data.getLongOr(key + "_tick", now);
-		if (resource == Resource.SOUL && CombatAttachments.RECOVERY.isBound()) {
+		if (resource == Resource.SOUL && SeedOfLight.STANDALONE) {
 			var until = target.getExistingDataOrNull(CombatAttachments.RECOVERY);
 			if (until != null) last = Math.max(last, until);
 		}
