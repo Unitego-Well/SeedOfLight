@@ -1,0 +1,45 @@
+package org.unitego.seedoflight.api.combat;
+
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.RangedAttribute;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.List;
+
+public final class CombatAttributes {
+	private static final DeferredRegister<Attribute> REGISTER = DeferredRegister.create(BuiltInRegistries.ATTRIBUTE, "lobecorp");
+	public static final DeferredHolder<Attribute, RangedAttribute> MAX_RATIONALITY = register("max_rationality", 20, 0);
+	public static final DeferredHolder<Attribute, RangedAttribute> MAX_SOUL = register("max_the_soul", 20, 0);
+	public static final DeferredHolder<Attribute, RangedAttribute> WORK_SUCCESS = register("work_success_rate", 0, -1024);
+	public static final DeferredHolder<Attribute, RangedAttribute> WORK_SPEED = register("work_speed", 0, -1024);
+	public static final DeferredHolder<Attribute, RangedAttribute> PHYSICAL = register("physics_vulnerable", 1, -1024);
+	public static final DeferredHolder<Attribute, RangedAttribute> SPIRIT = register("spirit_vulnerable", 1, -1024);
+	public static final DeferredHolder<Attribute, RangedAttribute> EROSION = register("erosion_vulnerable", 1.5, -1024);
+	public static final DeferredHolder<Attribute, RangedAttribute> SOUL = register("the_soul_vulnerable", 2, -1024);
+
+	private static DeferredHolder<Attribute, RangedAttribute> register(String name, double base, double minimum) {
+		return REGISTER.register(name, () -> {
+			var attribute = new RangedAttribute("attribute.name.lobecorp." + name, base, minimum, minimum == 0 ? Double.MAX_VALUE : 1024);
+			attribute.setSyncable(true);
+			return attribute;
+		});
+	}
+
+	public static void init(IEventBus bus) {
+		REGISTER.register(bus);
+		bus.addListener((EntityAttributeModificationEvent event) -> {
+			for (var type : event.getTypes()) {
+				for (var attribute : List.of(MAX_RATIONALITY, MAX_SOUL, PHYSICAL, SPIRIT, EROSION, SOUL)) {
+					if (!event.has(type, attribute)) event.add(type, attribute);
+				}
+			}
+			event.add(EntityType.PLAYER, WORK_SUCCESS);
+			event.add(EntityType.PLAYER, WORK_SPEED);
+		});
+	}
+}

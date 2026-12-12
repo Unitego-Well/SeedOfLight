@@ -1,0 +1,19 @@
+license="All Rights Reserved"
+
+[[mods]]
+modId="${modId}"
+version="${version}"
+displayName="${displayName}"
+authors="Unitego"
+
+[[dependencies.${modId}]]
+modId="minecraft"
+type="required"
+versionRange="[26.1.2]"
+side="BOTH"
+
+[[dependencies.${modId}]]
+modId="neoforge"
+type="required"
+versionRange="[26.1.2.130,)"
+side="BOTH"
