@@ -69,15 +69,7 @@ public final class WearableRenderer<Wearable extends Item & GeoItem> extends Geo
 	@Override public void adjustModelBonesForRender(RenderPassInfo pass, BoneSnapshots snapshots) {
 		var captured = pass.renderState().getGeckolibData(POSE);
 		if (captured == null) return;
-		if (captured.animation() != null) captured.animation().bones().forEach((name, transform) ->
-				snapshots.get(name).ifPresent(snapshot -> {
-					var position = transform.position();
-					var angles = captured.animation().rotationAngles(name);
-					var scale = transform.scale();
-					snapshot.setTranslation((float) position.x * 16, (float) position.y * 16, (float) -position.z * 16);
-					snapshot.setRotation((float) -angles.x, (float) angles.y, (float) -angles.z);
-					snapshot.setScale((float) scale.x, (float) scale.y, (float) scale.z);
-				}));
+		if (captured.animation() != null) GeoAssets.apply(captured.animation(), snapshots);
 		for (var bone : captured.bones()) {
 			snapshots.get(bone.name()).ifPresent(snapshot -> {
 				var pose = bone.pose();

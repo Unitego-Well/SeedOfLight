@@ -5,9 +5,11 @@ import com.geckolib.animatable.GeoItem;
 import com.geckolib.animatable.client.GeoRenderProvider;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.GeoItemRenderer;
+import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.GeoRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
+import org.unitego.seedoflight.api.animation.pose.LcSkeletalPose;
 
 public class GeoAssets<Subject extends GeoAnimatable> extends GeoModel<Subject> {
 	private final Identifier model;
@@ -20,6 +22,17 @@ public class GeoAssets<Subject extends GeoAnimatable> extends GeoModel<Subject> 
 
 	public static Identifier texture(Identifier model) {
 		return model.withPath("geckolib/textures/" + model.getPath() + ".png");
+	}
+
+	public static void apply(LcSkeletalPose pose, BoneSnapshots snapshots) {
+		pose.bones().forEach((name, transform) -> snapshots.get(name).ifPresent(snapshot -> {
+			var position = transform.position();
+			var angles = pose.rotationAngles(name);
+			var scale = transform.scale();
+			snapshot.setTranslation((float) position.x * 16, (float) position.y * 16, (float) -position.z * 16);
+			snapshot.setRotation((float) -angles.x, (float) angles.y, (float) -angles.z);
+			snapshot.setScale((float) scale.x, (float) scale.y, (float) scale.z);
+		}));
 	}
 
 	@Override public Identifier getModelResource(GeoRenderState state) { return model; }
