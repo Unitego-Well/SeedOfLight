@@ -12,6 +12,8 @@ Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，�
 
 `api.animation.PlayerClips` 读取调用方提供的 `data/<命名空间>/animations/player/<动作集>.animation.json`，只编译声明的动作与左右手镜像。`Frame.heldBox` 根据原玩家骨架的持物挂点、根变换和偏移生成服务端碰撞姿态，`api.hitbox.HitboxSweep.prepare` 可用同一条轨迹检测多个目标。客户端在提取 `AvatarRenderState` 时设置 `PlayerPoses.FRAME` 可驱动第三人称肢体和对应物理手；未提供帧时不覆盖原版姿态。
 
+`api.client.FirstPersonHands` 由调用方在 `EntityRenderersEvent.AddLayers` 时使用当前渲染上下文创建，资源重载时更新实例。在 `RenderHandEvent` 中仅对正在播放的动作调用 `submit`，使用独立的宽臂和细臂模型，复用第三人称 `FRAME` 与实际持物手校正。无帧、地图、瞄准、旁观、摄像机不匹配或事件已取消时不接管。
+
 `api.horde.HordeWave` 保存有限的折线路径、维度、宽度与生效时间。`api.client.horde.HordeBatch` 在安装 GeckoLib 时使用，构造参数为 `HordeVisualDefinition`。在 `AfterOpaqueFeatures` 中将可见路线、避让区域、当前模型视图矩阵与游戏刻交给 `draw`，返回提交的实例数。按模型分帧烘焙网格、复用动画纹理，模型重载后重建资源。离开世界或停止使用时在渲染线程 `close()`。仅负责原生管线下的视觉实例，不包含 AI、掉落和战斗判定。
 
 `api.horde` 提供路线采样、高度和路线数据压缩。`api.client.horde` 提供群体时钟、潮流投影、批次顶点布局、姿态索引、数据纹理和分裂圆表。`HordeSplitState.updateCircles(regions, origin, ticks)` 只更新 CPU 快照；`update` 同时上传 GPU，须在渲染线程调用。管线绑定 `view()` 时读取 `count()`，每个圆占五个字。使用完成关闭实例，使用 `HordePoseCache` 的客户端在释放资源时调用 `clear()`。着色器头为 `seed_of_light:horde_data.glsl` 和 `seed_of_light:horde_split.glsl`。这组 API 不注册遭遇、不自动提交群体绘制。
