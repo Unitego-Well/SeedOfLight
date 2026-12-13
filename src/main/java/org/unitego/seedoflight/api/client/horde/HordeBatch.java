@@ -51,10 +51,11 @@ public final class HordeBatch implements AutoCloseable {
 
 	public HordeBatch(HordeVisualDefinition visual) { this.visual = visual; }
 
-	private boolean prepare() {
+	public boolean prepare() {
 		var current = GeckoLibResources.getBakedModels();
 		if (generation != current) {
 			if (generation != null) close();
+			HordeMeshCache.retain(visual, current);
 			generation = current;
 		}
 		if (vertices != null) return true;
@@ -161,7 +162,7 @@ public final class HordeBatch implements AutoCloseable {
 		splits.values().forEach(HordeSplitState::close);
 		splits.clear();
 		previous = List.of();
+		if (generation != null) HordeMeshCache.release(visual, generation);
 		generation = null;
-		HordeMeshCache.clear();
 	}
 }

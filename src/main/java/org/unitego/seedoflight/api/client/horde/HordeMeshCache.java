@@ -32,6 +32,33 @@ public class HordeMeshCache {
 	private static final Map<MeshKey, Preparation> PREPARATIONS = new HashMap<>();
 	private static final Map<MeshKey, RuntimeException> FAILURES = new HashMap<>();
 	private static final ArrayDeque<Preparation> PENDING = new ArrayDeque<>();
+	private static final Map<MeshKey, Integer> USERS = new HashMap<>();
+	private static Object generation;
+
+	static void retain(HordeVisualDefinition visual, Object current) {
+		if (generation != current) {
+			if (generation != null) clear();
+			generation = current;
+		}
+		USERS.merge(key(visual), 1, Integer::sum);
+	}
+
+	static void release(HordeVisualDefinition visual, Object current) {
+		if (generation != current) return;
+		var key = key(visual);
+		var count = USERS.get(key);
+		if (count == null) return;
+		if (count > 1) {
+			USERS.put(key, count - 1);
+			return;
+		}
+		USERS.remove(key);
+		if (USERS.isEmpty()) generation = null;
+		MODELS.remove(key);
+		FAILURES.remove(key);
+		var pending = PREPARATIONS.remove(key);
+		if (pending != null) PENDING.remove(pending);
+	}
 
 	public static Model get(HordeVisualDefinition visual) {
 		FAILURES.remove(key(visual));
@@ -213,6 +240,8 @@ public class HordeMeshCache {
 	}
 
 	public static void clear() {
+		generation = null;
+		USERS.clear();
 		MODELS.clear();
 		PREPARATIONS.clear();
 		FAILURES.clear();

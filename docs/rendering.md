@@ -26,6 +26,8 @@ Rendering 归光之种。`api.animation.pose` 的 `LcSkeleton.parse`、`LcAnimat
 
 ## 群体渲染
 
+可以在渲染线程调用 `HordeBatch.prepare()` 预热，返回 `false` 表示烘焙尚未完成，下一帧继续。`draw` 也会自动准备。同一资源代际的相同模型与动画配置共享 CPU 网格，各批次独立持有 GPU 资源。关闭最后一个使用者后释放对应网格，旧代际批次关闭时不会清除新代际数据。
+
 `api.horde.HordeWave` 保存有限的折线路径、维度、宽度与生效时间。`api.client.horde.HordeBatch` 在安装 GeckoLib 时使用，构造参数为 `HordeVisualDefinition`。在 `AfterOpaqueFeatures` 中将可见路线、避让区域、当前模型视图矩阵与游戏刻交给 `draw`，返回提交的实例数。按模型分帧烘焙网格、复用动画纹理，模型重载后重建资源。离开世界或停止使用时在渲染线程 `close()`。仅负责原生管线下的视觉实例，不包含 AI、掉落和战斗判定。
 
 `api.horde` 提供路线采样、高度和路线数据压缩。`api.client.horde` 提供群体时钟、潮流投影、批次顶点布局、姿态索引、数据纹理和分裂圆表。`HordeSplitState.updateCircles(regions, origin, ticks)` 只更新 CPU 快照；`update` 同时上传 GPU，须在渲染线程调用。管线绑定 `view()` 时读取 `count()`，每个圆占五个字。使用完成关闭实例，使用 `HordePoseCache` 的客户端在释放资源时调用 `clear()`。着色器头为 `seed_of_light:horde_data.glsl` 和 `seed_of_light:horde_split.glsl`。这组 API 不注册遭遇、不自动提交群体绘制。

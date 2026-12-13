@@ -39,7 +39,7 @@ public final class VirtualSpace implements AutoCloseable {
 	private final Long2ObjectLinkedOpenHashMap<Node> active = new Long2ObjectLinkedOpenHashMap<>();
 	private final Long2ObjectLinkedOpenHashMap<Node> visible = new Long2ObjectLinkedOpenHashMap<>();
 	private boolean published;
-	private final ArrayDeque<Node> schedule = new ArrayDeque<>();
+	private final ArrayList<Node> schedule = new ArrayList<>();
 	private long sequence;
 	private boolean closed;
 	private boolean ticking;
@@ -137,8 +137,9 @@ public final class VirtualSpace implements AutoCloseable {
 		if (ticking) throw new IllegalStateException("Recursive virtual tick");
 		ticking = true;
 		try {
-			for (int remaining = schedule.size(); remaining > 0 && !closed; remaining--) {
-				var node = schedule.removeFirst();
+			int limit = schedule.size();
+			for (int index = 0; index < limit && !closed; index++) {
+				var node = schedule.get(index);
 				if (node.removed) continue;
 				try {
 					if (!node.available.getAsBoolean() || node.removed) {
@@ -149,13 +150,13 @@ public final class VirtualSpace implements AutoCloseable {
 					if (node.parent != null) node.world = node.parent.world.compose(node.local);
 					node.age++;
 					if (!node.update.test(node) || node.age >= node.lifetime) node.close();
-					else if (!node.removed) schedule.addLast(node);
 				} catch (RuntimeException | Error failure) {
 					node.close();
 					throw failure;
 				}
 			}
 		} finally {
+			if (schedule.size() != active.size()) schedule.removeIf(Node::removed);
 			ticking = false;
 		}
 	}

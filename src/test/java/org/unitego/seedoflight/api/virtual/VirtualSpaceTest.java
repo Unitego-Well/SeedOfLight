@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.unitego.seedoflight.api.transform.LcTransform;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -48,6 +49,27 @@ class VirtualSpaceTest {
 			assertTrue(nested.removed());
 			assertEquals(0, space.size());
 			assertThrows(IllegalStateException.class, () -> root.attach(LcTransform.identity(), 5, node -> true));
+		}
+	}
+
+	@Test void childAttachedInsideCallbackAlwaysSeesCurrentParentPose() {
+		try (var space = new VirtualSpace()) {
+			var attached = new AtomicReference<VirtualSpace.Node>();
+			space.spawn(LcTransform.identity(), 4, () -> true, parent -> {
+				parent.moveTo(new Vec3(parent.age(), 0, 0));
+				if (parent.age() == 1) attached.set(parent.attach(LcTransform.identity(), 10, child -> true));
+				return true;
+			});
+			space.tick();
+			var child = attached.get();
+			assertEquals(0, child.age());
+			space.tick();
+			assertEquals(new Vec3(2, 0, 0), child.world().position());
+			space.tick();
+			assertEquals(new Vec3(3, 0, 0), child.world().position());
+			space.tick();
+			assertTrue(child.removed());
+			assertEquals(2, child.age());
 		}
 	}
 
