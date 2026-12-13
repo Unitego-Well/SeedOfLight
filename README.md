@@ -6,6 +6,8 @@ Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，�
 
 ## Java API
 
+`api.virtual.VirtualSpace.of(level)` 取得服务端世界的临时对象容器。`spawn` 接受初始变换、寿命、可用性检查和每刻回调，返回的节点可以 `attach` 子节点。实体宿主用 `whilePresent`，区块或方块宿主用 `whileLoaded`，自行管理的世界对象可以直接提供可用性谓词。回调返回 `false`、宿主失效、寿命结束或 `close()` 都会释放子树。节点不写存档。`track(type, range)` 只发布位置和速度，客户端从 `VirtualSpace.views(player)` 读取私有视图，最多预测五刻；没有客户端回传结算路径。
+
 `api.combat.CombatRelations.get(server)` 访问该服务器的阵营关系。`enemiesOf` 返回只读集合，敌对关系有方向，`sameGroup` 仅匹配非空组。`CombatParticipant` 允许实体声明自然友军和是否接受指挥，不要求实现旧战斗策略接口。`lobecorp:combat_relations` 继续使用原账本，不创建第二份数据。
 
 `api.animation.PlayerClips` 读取调用方提供的 `data/<命名空间>/animations/player/<动作集>.animation.json`，只编译声明的动作与左右手镜像。`Frame.heldBox` 根据原玩家骨架的持物挂点、根变换和偏移生成服务端碰撞姿态，`api.hitbox.HitboxSweep.prepare` 可用同一条轨迹检测多个目标。客户端在提取 `AvatarRenderState` 时设置 `PlayerPoses.FRAME` 可驱动第三人称肢体和对应物理手；未提供帧时不覆盖原版姿态。

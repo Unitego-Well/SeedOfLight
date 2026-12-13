@@ -7,6 +7,7 @@ import org.unitego.seedoflight.api.combat.CombatAttributes;
 import org.unitego.seedoflight.api.combat.CombatAttachments;
 import org.unitego.seedoflight.api.combat.EquipmentComponents;
 import org.unitego.seedoflight.api.combat.Remains;
+import org.unitego.seedoflight.api.virtual.VirtualSpace;
 
 @Mod(SeedOfLight.ID)
 public final class SeedOfLight {
@@ -18,6 +19,7 @@ public final class SeedOfLight {
 			CombatAttributes.init(bus);
 			CombatAttachments.init(bus);
 			Remains.init(bus);
+			VirtualSpace.init(bus);
 			EquipmentComponents.init(bus);
 		}
 	}
