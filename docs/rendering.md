@@ -2,6 +2,12 @@
 
 [返回模组首页](../README.md)
 
+## HUD 与文字动画
+
+`api.client.hud` 仅在客户端使用。把 `RectangleHudRenderer`、`TextHudRenderer` 和 `TextureHudRenderer` 加入 `ContainerHudRenderer`，在界面提取阶段调用根容器的 `render(graphics)`。布局支持自由、水平、垂直排列，锚点、间距、裁剪和自动尺寸。嵌套容器每次绘制只进行一遍布局，隐藏子项不占间距。`PixelAlignment` 只影响最终绘制坐标，不改写原始浮点位置。纹理区域以像素为单位，原始纹理和图集精灵使用不同入口。
+
+`api.text.TextGlyphAnimation` 可在两端编解码。`TextGlyphKeyframe` 时间从零开始并严格递增，旋转以度为单位，允许完整转圈和镜像缩放。`sample` 按相对游戏刻采样，非有限时间返回单位变换。`TextRevealMode` 表示显露顺序。此接口不注册全局文字着色器，也不打开原生子窗口。
+
 ## 骨骼与姿态
 
 Rendering 归光之种。`api.animation.pose` 的 `LcSkeleton.parse`、`LcAnimationClip.parseAll`、`LcSkeletalPose` 提供骨架、动画采样与世界挂点计算，使用这些入口的消费者需提供 GeckoLib 5.5.3。玩家骨架解析在 `api.animation.player`，Molang 绑定在 `api.animation.adapter.geckolib`。不使用这些入口时不要求安装 GeckoLib。SDF 着色器通过 `#moj_import <seed_of_light:sdf_volume.glsl>` 引入，不需要旧宿主。
