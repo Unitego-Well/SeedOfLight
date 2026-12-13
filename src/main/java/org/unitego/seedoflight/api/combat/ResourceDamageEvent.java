@@ -15,7 +15,7 @@ public final class ResourceDamageEvent extends Event {
 	public ResourceDamageEvent(LivingEntity target, Resource resource, float current, float damage) {
 		this.target = Objects.requireNonNull(target);
 		this.resource = Objects.requireNonNull(resource);
-		if (!Float.isFinite(current) || current < 0) throw new IllegalArgumentException("Invalid resource balance");
+		if (!Float.isFinite(current) || resource == Resource.SOUL && current < 0) throw new IllegalArgumentException("Invalid resource balance");
 		this.current = current;
 		setDamage(damage);
 	}

@@ -34,7 +34,9 @@ Rendering 归光之种。`api.animation.pose` 的 `LcSkeleton.parse`、`LcAnimat
 
 `combat.Remains.capture(level, mob)` 返回未加入世界的快照实体，调用方决定哪些生物死亡后需要保留以及何时 `level.addFreshEntity`。保留旧 `entity_corpse` 的 `OwnerEntity` 和 `HordeCleanupAt`，`snapshot()` 返回服务端数据副本。客户端只接收生物类型、缩放、同步字段和可见装备。不自动为所有生物创建快照，不会自动复活原生物。
 
-`combat.CombatAttachments` 在独立模式保留旧 `lc_resources`、`resource_recovery`、`resource_break` 与 `lc_shields`。`CombatResources.resolve` 对已有余额按上限比例折算并写回，保留灵魂耗尽恢复期限。未使用旧附件的实体继续使用独立版持久数据。崩溃状态与护盾仅保留原字段，不代表已启用旧版全部效果。`CombatAttributes.DAMAGE_TAKEN` 对应原总承伤倍率。
+`combat.CombatAttachments` 在独立模式保留旧 `lc_resources`、`resource_recovery`、`resource_break` 与 `lc_shields`。`CombatResources.resolve` 对已有余额按上限比例折算并写回，保留灵魂耗尽恢复期限。未使用旧附件的实体继续使用独立版持久数据。理智可以降到负上限，触底时进入崩溃，恢复至零时解除。灵魂耗尽后恢复至全满才解除，溢出按最大生命与灵魂上限之比换算。`CombatAttributes.DAMAGE_TAKEN` 对应原总承伤倍率。
+
+`CombatShields.effect(channel)` 返回原四色护盾效果，默认每级 10 点，新通道替换旧通道。`remaining` 只读有效余额。`CombatResources.resolve` 在资源与生命结算前扣除匹配的盾，不从效果等级反推旧存档剩余额度。此入口只处理显式四色结算，不二次拦截已结算的原版伤害；尚未覆盖旧版全部无色攻击、恐慌 AI 与角色专属灵魂惩罚。
 
 `FacilityRules.Configure` 在独立设施规则重载时触发。用 `rules()` 读取当前默认值，`set(new FacilityRules(...))` 提供新的默认值，数据包优先。`EmployeeEquipmentEvent` 在主管潜行操作自己员工时触发，装备提供者成功处理后调用 `complete()`；其他监听器先检查 `handled()` 避免重复交换。
 

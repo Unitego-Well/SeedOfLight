@@ -38,6 +38,10 @@
   "death.attack.lobecorp.work_retaliation": "%1$s 死于工作反噬",
   "death.attack.lobecorp.work_retaliation.item": "%1$s 死于 %2$s 使用 %3$s 造成的工作反噬",
   "death.attack.lobecorp.work_retaliation.player": "%1$s 在与 %2$s 战斗时死于工作反噬",
+  "effect.lobecorp.erosion_absorption_shield": "侵蚀护盾",
+  "effect.lobecorp.physics_absorption_shield": "物理护盾",
+  "effect.lobecorp.soul_absorption_shield": "灵魂护盾",
+  "effect.lobecorp.spirit_absorption_shield": "精神护盾",
   "entity.lobecorp.entity_corpse": "实体尸体",
   "entity.lobecorp.entity_corpse.display_name": "%s尸体",
   "attribute.name.lobecorp.damage_taken_multiplier": "承伤倍率"

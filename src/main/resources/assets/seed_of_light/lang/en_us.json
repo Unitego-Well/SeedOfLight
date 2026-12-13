@@ -38,6 +38,10 @@
   "death.attack.lobecorp.work_retaliation": "%1$s died from work retaliation",
   "death.attack.lobecorp.work_retaliation.item": "%1$s died from work retaliation inflicted by %2$s using %3$s",
   "death.attack.lobecorp.work_retaliation.player": "%1$s died from work retaliation while fighting %2$s",
+  "effect.lobecorp.erosion_absorption_shield": "Erosion Shield",
+  "effect.lobecorp.physics_absorption_shield": "Physical Shield",
+  "effect.lobecorp.soul_absorption_shield": "Soul Shield",
+  "effect.lobecorp.spirit_absorption_shield": "Spirit Shield",
   "entity.lobecorp.entity_corpse": "Entity Corpse",
   "entity.lobecorp.entity_corpse.display_name": "%s Corpse",
   "attribute.name.lobecorp.damage_taken_multiplier": "Damage Taken Multiplier"

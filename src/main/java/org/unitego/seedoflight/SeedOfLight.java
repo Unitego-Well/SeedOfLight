@@ -4,6 +4,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import org.unitego.seedoflight.api.combat.CombatAttributes;
+import org.unitego.seedoflight.api.combat.CombatShields;
 import org.unitego.seedoflight.api.combat.CombatAttachments;
 import org.unitego.seedoflight.api.combat.EquipmentComponents;
 import org.unitego.seedoflight.api.combat.Remains;
@@ -17,6 +18,7 @@ public final class SeedOfLight {
 	public SeedOfLight(IEventBus bus) {
 		if (STANDALONE) {
 			CombatAttributes.init(bus);
+			CombatShields.init(bus);
 			CombatAttachments.init(bus);
 			Remains.init(bus);
 			VirtualSpace.init(bus);

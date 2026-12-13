@@ -51,7 +51,7 @@ public final class CombatAttachments {
 			float maximum = resource == Resource.SPIRIT ? maxRationality : maxSoul;
 			float value = resource == Resource.SPIRIT ? rationality : soul;
 			if (!(maximum > 0) || !Float.isFinite(value)) return limit;
-			return Math.clamp(value / maximum, 0F, 1F) * limit;
+			return Math.clamp(value / maximum, resource == Resource.SPIRIT ? -1F : 0F, 1F) * limit;
 		}
 
 		Balances with(Resource resource, float value, float limit) {
