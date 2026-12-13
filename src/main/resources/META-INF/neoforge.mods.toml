@@ -6,6 +6,9 @@ version="${version}"
 displayName="${displayName}"
 authors="Unitego"
 
+[[mixins]]
+config="seed_of_light.mixins.json"
+
 [[dependencies.${modId}]]
 modId="minecraft"
 type="required"
