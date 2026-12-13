@@ -26,6 +26,7 @@
   "attribute.name.lobecorp.the_soul_vulnerable": "Soul Damage Multiplier",
   "attribute.name.lobecorp.work_speed": "Work Speed",
   "attribute.name.lobecorp.work_success_rate": "Work Success Rate",
+  "config.jade.plugin_lobecorp.entity_information": "Lobecorp entity information",
   "death.attack.lobecorp.continuous_damage": "%1$s died from lingering damage",
   "death.attack.lobecorp.continuous_damage.item": "%1$s died from lingering damage inflicted by %2$s using %3$s",
   "death.attack.lobecorp.continuous_damage.player": "%1$s died from lingering damage while fighting %2$s",
@@ -44,5 +45,12 @@
   "effect.lobecorp.spirit_absorption_shield": "Spirit Shield",
   "entity.lobecorp.entity_corpse": "Entity Corpse",
   "entity.lobecorp.entity_corpse.display_name": "%s Corpse",
+  "jade.lobecorp.erosion": " Erosion: %s",
+  "jade.lobecorp.physics": " Physical: %s",
+  "jade.lobecorp.rationality": "Rationality: %s / %s",
+  "jade.lobecorp.resistances": "Damage multipliers",
+  "jade.lobecorp.soul": "Soul: %s / %s",
+  "jade.lobecorp.spirit": " Spirit: %s",
+  "jade.lobecorp.the_soul": " Soul: %s",
   "attribute.name.lobecorp.damage_taken_multiplier": "Damage Taken Multiplier"
 }

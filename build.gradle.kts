@@ -15,6 +15,10 @@ repositories {
     mavenLocal()
     mavenCentral()
     exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") }
+        filter { includeModule("maven.modrinth", "jade") }
+    }
+    exclusiveContent {
         forRepository { maven("https://maven.firstdark.dev/snapshots") }
         filter {
             includeGroup("com.lowdragmc.photon")
@@ -32,6 +36,7 @@ repositories {
 }
 
 dependencies {
+    compileOnly("maven.modrinth:jade:26.1.12+neoforge") { isTransitive = false }
     compileOnly("com.lowdragmc.photon:photon-neoforge-26.1:26.1.2.12") { isTransitive = false }
     compileOnly("com.lowdragmc.ldlib2:ldlib2-neoforge-26.1:26.1.2.49") { isTransitive = false }
     compileOnly("top.theillusivec4.curios:curios-neoforge:15.0.0+26.1.2")

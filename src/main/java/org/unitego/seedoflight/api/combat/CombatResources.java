@@ -45,9 +45,17 @@ public final class CombatResources {
 	public static float fraction(LivingEntity target, Resource resource) {
 		boolean spirit = resource == Resource.SPIRIT;
 		float limit = (float) target.getAttributeValue(spirit ? CombatAttributes.MAX_RATIONALITY : CombatAttributes.MAX_SOUL);
-		if (!(limit > 0)) return 0;
+		return limit > 0 ? Math.max(0, balance(target, resource, limit)) / limit : 0;
+	}
+
+	public static float balance(LivingEntity target, Resource resource) {
+		float limit = (float) target.getAttributeValue(resource == Resource.SPIRIT ? CombatAttributes.MAX_RATIONALITY : CombatAttributes.MAX_SOUL);
+		return limit > 0 ? balance(target, resource, limit) : 0;
+	}
+
+	private static float balance(LivingEntity target, Resource resource, float limit) {
 		var balances = SeedOfLight.STANDALONE ? target.getExistingDataOrNull(CombatAttachments.RESOURCES) : null;
-		return Math.max(0, current(target, resource, spirit ? "containment:rationality" : "containment:soul", limit, balances)) / limit;
+		return current(target, resource, resource == Resource.SPIRIT ? "containment:rationality" : "containment:soul", limit, balances);
 	}
 
 	public static void restore(LivingEntity target, Resource resource, float amount) {
