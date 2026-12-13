@@ -1,0 +1,28 @@
+# 战斗与虚拟对象
+
+[返回模组首页](../README.md)
+
+## 阵营与指挥
+
+`api.combat.CombatRelations.get(server)` 访问该服务器的阵营关系。`enemiesOf` 返回只读集合，敌对关系有方向，`sameGroup` 仅匹配非空组。`CombatParticipant` 允许实体声明自然友军和是否接受指挥，不要求实现旧战斗策略接口。`lobecorp:combat_relations` 继续使用原账本，不创建第二份数据。
+
+生物可实现 `combat.CommandSkills`，在服务端 `commandSkills()` 提供至多 32 个不同 ID 的技能、是否需要敌方目标及剩余冷却刻数。`commandSkill(id, target)` 在执行时再次校验自身状态并返回是否成功，自身技能的 `target` 为自身。翻译键为 `entity_skill.<命名空间>.<路径>`。实体拥有技能状态与冷却，前置不要求收容或任何实体提供者存在。
+
+## 属性与装备
+
+- `combat.CombatAttributes`：精神、灵魂、工作速度、成功率和四色承伤属性。保留已有 `lobecorp` 注册 ID。原 `CombatData`、`CombatMemory`、`CombatPolicy`、`ICombatant` 保留 Java 包名与 `combat_relations` 存档键。
+- `combat.EquipmentDamageEvent`：装备基础伤害已确定时，用 `apply(wearer, weapon, amount)` 统一结算一次。监听器可检查物品与穿戴者，调用 `setAmount` 调整结果。未安装任何联动时保留原值。
+
+`combat.CombatResources.resolve` 处理独立版工作反击和技能的四色倍率、精神与灵魂扣除，返回仍须结算的生命伤害。`combat.EquipmentComponents` 注册旧强化等级、来源 UUID、危险等级等原 ID；旧技能、通道、条件与待处理项以复合数据保留，保留字段不表示已运行旧版行为。旧宿主在场时不注册这些类型。
+
+## 资源与护盾
+
+`combat.CombatAttachments` 在独立模式保留旧 `lc_resources`、`resource_recovery`、`resource_break` 与 `lc_shields`。`CombatResources.resolve` 对已有余额按上限比例折算并写回，保留灵魂耗尽恢复期限。未使用旧附件的实体继续使用独立版持久数据。理智可以降到负上限，触底时进入崩溃，恢复至零时解除。灵魂耗尽后恢复至全满才解除，溢出按最大生命与灵魂上限之比换算。`CombatAttributes.DAMAGE_TAKEN` 对应原总承伤倍率。
+
+`CombatShields.effect(channel)` 返回原四色护盾效果，默认每级 10 点，新通道替换旧通道。`remaining` 只读有效余额。`CombatResources.resolve` 在资源与生命结算前扣除匹配的盾，不从效果等级反推旧存档剩余额度。此入口只处理显式四色结算，不二次拦截已结算的原版伤害；尚未覆盖旧版全部无色攻击、恐慌 AI 与角色专属灵魂惩罚。
+
+## 虚拟对象与遗骸
+
+`api.virtual.VirtualSpace.of(level)` 取得服务端世界的临时对象容器。`spawn` 接受初始变换、寿命、可用性检查和每刻回调，返回的节点可以 `attach` 子节点。实体宿主用 `whilePresent`，区块或方块宿主用 `whileLoaded`，自行管理的世界对象可以直接提供可用性谓词。回调返回 `false`、宿主失效、寿命结束或 `close()` 都会释放子树。节点不写存档。`track(type, range)` 只发布位置和速度，客户端从 `VirtualSpace.views(player)` 读取私有视图，最多预测五刻；没有客户端回传结算路径。
+
+`combat.Remains.capture(level, mob)` 返回未加入世界的快照实体，调用方决定哪些生物死亡后需要保留以及何时 `level.addFreshEntity`。保留旧 `entity_corpse` 的 `OwnerEntity` 和 `HordeCleanupAt`，`snapshot()` 返回服务端数据副本。客户端只接收生物类型、缩放、同步字段和可见装备。不自动为所有生物创建快照，不会自动复活原生物。
