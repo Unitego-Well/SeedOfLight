@@ -6,6 +6,8 @@ Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，�
 
 ## Java API
 
+`api.horde` 提供路线采样、高度和路线数据压缩。`api.client.horde` 提供群体时钟、潮流投影、批次顶点布局、姿态索引、数据纹理和分裂圆表。`HordeSplitState.updateCircles(regions, origin, ticks)` 只更新 CPU 快照；`update` 同时上传 GPU，须在渲染线程调用。管线绑定 `view()` 时读取 `count()`，每个圆占五个字。使用完成关闭实例，使用 `HordePoseCache` 的客户端在释放资源时调用 `clear()`。着色器头为 `seed_of_light:horde_data.glsl` 和 `seed_of_light:horde_split.glsl`。这组 API 不注册遭遇、不自动提交群体绘制。
+
 Rendering 归光之种。`api.animation.pose` 的 `LcSkeleton.parse`、`LcAnimationClip.parseAll`、`LcSkeletalPose` 提供骨架、动画采样与世界挂点计算，使用这些入口的消费者需提供 GeckoLib 5.5.3。玩家骨架解析在 `api.animation.player`，Molang 绑定在 `api.animation.adapter.geckolib`。不使用这些入口时不要求安装 GeckoLib。SDF 着色器通过 `#moj_import <seed_of_light:sdf_volume.glsl>` 引入，不需要旧宿主。
 
 `api.animation.BoneChain` 接收从根关节到末端的连续骨骼名。`reach(pose, root, target)` 以世界目标对齐根关节后执行至多六轮 CCD，不伸长骨骼，保留误差更小的姿态。`tip` 取末端世界坐标，`touches` 以给定全宽扫掠两采样点间的轴对齐立方体。`WearableRenderer` 的可选第四参数在提取阶段采样局部骨骼，不将宿主或活模型留给提交阶段。
