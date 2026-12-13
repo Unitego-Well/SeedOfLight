@@ -12,7 +12,9 @@ Rendering 归光之种。`api.animation.pose` 的 `LcSkeleton.parse`、`LcAnimat
 
 `FacilityRules.Incidents` 配置三鸟奖励、祝福人数、黑天鹅反击冷却与精神数值、融毁能源扣款。原九参数构造器仍可用，未指定的字段沿用默认值。
 
-`api.volume` 提供球、盒、胶囊、布尔组合、不可变位姿、距离查询与 GPU 打包。独立版 `src/generated/spatial` 是由联调仓 `tools/ExportSpatialApi.java` 重定位的源码快照，构建不读取其他仓库。客户端可监听 `CutEvent`，通过 `submit(ISdfVolumeSubmitter)` 接管一次世界空间切割效果。没有接管者时由内容模块提供基础显示。
+`api.client.GeoAssets` 通过同一个模型 ID 解析 GeckoLib 模型、动画与贴图。可覆写各资源选择方法实现变身，`GeoAssets.held` 提供手持模型渲染器。它不引用 Curios。
+
+`api.volume` 提供球、盒、胶囊、布尔组合、不可变位姿、距离查询与 GPU 打包。独立版 `src/generated/spatial` 是由联调仓 `tools/ExportSpatialApi.java` 重定位的源码快照，构建不读取其他仓库。`SdfOutline` 缓存体积内的局部轮廓点。`api.client.CutRenderer.show` 先广播 `CutEvent`，监听器可通过 `submit(ISdfVolumeSubmitter)` 接管一次世界空间切割效果。没有接管者时光之种绘制内容模块指定的粒子轮廓。
 
 `ChallengeRules.Configure` 在独立收容重载时为 `MEMORY`、`TRACE`、`MIRROR` 和 `ORDEAL` 提供 Java 默认值。调用 `get(mode)` 读取、`set(mode, rules)` 替换。数据包按模式 ID 覆盖整条规则，运行中的挑战保留启动时的参数。
 

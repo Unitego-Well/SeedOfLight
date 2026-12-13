@@ -12,6 +12,17 @@ import java.nio.ByteOrder;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CutEventTest {
+	@Test void outlineClipsSamplesOnceAndRejectsUnboundedArcRequests() {
+		var sphere = new SdfSphere(Vec3.ZERO, 1).compile();
+		var arc = SdfOutline.arc(sphere, 0.9, Math.PI / 2, 48);
+		assertEquals(49, arc.samples().size());
+		assertEquals(new Vec3(0, 0, 0.9), arc.samples().get(24));
+		assertThrows(UnsupportedOperationException.class, () -> arc.samples().clear());
+		assertTrue(SdfOutline.arc(sphere, 2, 1, 20).samples().isEmpty());
+		assertThrows(IllegalArgumentException.class, () -> SdfOutline.arc(sphere, Double.NaN, 1, 20));
+		assertThrows(IllegalArgumentException.class, () -> SdfOutline.arc(sphere, 1, 1, Integer.MAX_VALUE));
+	}
+
 	@Test void subtractionPlacementAndBackendSelectionAreIndependentOfTheGameRenderer() {
 		var shell = new SdfSphere(Vec3.ZERO, 1).subtract(new SdfSphere(Vec3.ZERO, 0.8)).compile();
 		assertFalse(SdfQueryUtil.contains(shell, Vec3.ZERO, 0));

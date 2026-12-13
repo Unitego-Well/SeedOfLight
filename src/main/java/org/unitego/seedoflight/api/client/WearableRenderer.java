@@ -3,7 +3,6 @@ package org.unitego.seedoflight.api.client;
 import com.geckolib.animatable.GeoItem;
 import com.geckolib.constant.DataTickets;
 import com.geckolib.constant.dataticket.DataTicket;
-import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.GeoArmorRenderer;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.GeoRenderState;
@@ -48,12 +47,7 @@ public final class WearableRenderer<Wearable extends Item & GeoItem> extends Geo
 	}
 
 	public WearableRenderer(Wearable item, Identifier model, List<EquipmentSlot> slots, Animation animation) {
-		super(new GeoModel<Wearable>() {
-			private final Identifier texture = model.withPath("geckolib/textures/" + model.getPath() + ".png");
-			@Override public Identifier getModelResource(GeoRenderState state) { return model; }
-			@Override public Identifier getTextureResource(GeoRenderState state) { return texture; }
-			@Override public Identifier getAnimationResource(Wearable wearable) { return model; }
-		});
+		super(new GeoAssets<Wearable>(model));
 		this.item = item;
 		this.slots = List.copyOf(slots);
 		this.animation = animation;
