@@ -16,6 +16,13 @@ repositories {
     mavenLocal()
     mavenCentral()
     exclusiveContent {
+        forRepository { maven("https://maven.firstdark.dev/snapshots") }
+        filter {
+            includeGroup("com.lowdragmc.photon")
+            includeGroup("com.lowdragmc.ldlib2")
+        }
+    }
+    exclusiveContent {
         forRepository { maven("https://maven.theillusivec4.top/") }
         filter { includeGroup("top.theillusivec4.curios") }
     }
@@ -26,6 +33,8 @@ repositories {
 }
 
 dependencies {
+    compileOnly("com.lowdragmc.photon:photon-neoforge-26.1:26.1.2.12") { isTransitive = false }
+    compileOnly("com.lowdragmc.ldlib2:ldlib2-neoforge-26.1:26.1.2.49") { isTransitive = false }
     compileOnly("top.theillusivec4.curios:curios-neoforge:15.0.0+26.1.2")
     compileOnly("com.geckolib:geckolib-neoforge-26.1.2:5.5.3")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
