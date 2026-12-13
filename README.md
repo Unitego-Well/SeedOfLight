@@ -1,10 +1,12 @@
 # 光之种 Lib · Seed of Light
 
-Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，发布坐标 `org.unitego:SeedOfLight:0.1.7`。无其他业务 Mod 前置。
+Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，发布坐标 `org.unitego:SeedOfLight:0.1.8`。无其他业务 Mod 前置。
 
 使用 `./gradlew classes test` 编译与测试，`runClient`、`runServer` 为独立开发入口。消费项目默认在同级 `SeedOfLight` 目录存在时使用 Gradle 复合构建。没有源码检出时，先在此仓库执行 `./gradlew publishToMavenLocal`，再由业务仓库按版本解析。当前没有预设公共发布仓库。
 
 ## Java API
+
+`api.combat.CombatRelations.get(server)` 访问该服务器的阵营关系。`enemiesOf` 返回只读集合，敌对关系有方向，`sameGroup` 仅匹配非空组。`CombatParticipant` 允许实体声明自然友军和是否接受指挥，不要求实现旧战斗策略接口。`lobecorp:combat_relations` 继续使用原账本，不创建第二份数据。
 
 `api.animation.PlayerClips` 读取调用方提供的 `data/<命名空间>/animations/player/<动作集>.animation.json`，只编译声明的动作与左右手镜像。`Frame.heldBox` 根据原玩家骨架的持物挂点、根变换和偏移生成服务端碰撞姿态，`api.hitbox.HitboxSweep.prepare` 可用同一条轨迹检测多个目标。客户端在提取 `AvatarRenderState` 时设置 `PlayerPoses.FRAME` 可驱动第三人称肢体和对应物理手；未提供帧时不覆盖原版姿态。
 

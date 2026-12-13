@@ -8,11 +8,12 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import org.jspecify.annotations.Nullable;
+import org.unitego.seedoflight.api.combat.CombatRelations;
 
 import java.util.*;
 
 /// 阵营关系和群体成员独立保存，控制状态变化不隐式移除归属。
-public class CombatData extends SavedData {
+public class CombatData extends SavedData implements CombatRelations {
 	public static final Codec<CombatData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.unboundedMap(Codec.STRING, Faction.CODEC).fieldOf("factions").forGetter(data -> data.factions),
 			Codec.unboundedMap(UUIDUtil.STRING_CODEC, Affiliation.CODEC).fieldOf("affiliations").forGetter(data -> data.affiliations)
@@ -37,6 +38,11 @@ public class CombatData extends SavedData {
 
 	public @Nullable Faction faction(String name) {
 		return factions.get(name);
+	}
+
+	@Override public Set<String> enemiesOf(String faction) {
+		var entry = factions.get(faction);
+		return entry == null ? Set.of() : entry.enemies();
 	}
 
 	public void putFaction(String name, Set<String> enemies) {
