@@ -22,7 +22,7 @@ Rendering 归光之种。`api.animation.pose` 的 `LcSkeleton.parse`、`LcAnimat
 
 `api.client.WorldEffects.play(id, placement, maxTicks)` 在客户端尝试启动世界坐标下的一次性原生 Photon 特效。缺少 Photon、资源或客户端世界时返回 `false`。组件只在编译期引用 Photon 26.1.2.12、LDLib2 26.1.2.49，使用后端的客户端另需 KilaGraph 26.1.0.18。`CutRenderer.show` 的第四参数为特效 ID，优先使用已接管的 `CutEvent`，其次是指定的 Photon 资源，最后回退粒子轮廓。
 
-`api.volume` 提供球、盒、胶囊、布尔组合、不可变位姿、距离查询与 GPU 打包。独立版 `src/generated/spatial` 是由联调仓 `tools/ExportSpatialApi.java` 重定位的源码快照，构建不读取其他仓库。`SdfOutline` 缓存体积内的局部轮廓点。`api.client.CutRenderer.show` 先广播 `CutEvent`，监听器可通过 `submit(ISdfVolumeSubmitter)` 接管一次世界空间切割效果。没有接管者时光之种绘制内容模块指定的粒子轮廓。
+`api.volume` 提供球、盒、胶囊、布尔组合、不可变位姿、距离查询与 GPU 打包。空间、动画、碰撞和群体渲染的正式实现位于本仓 `src/main/java`，回归位于 `src/test/java`，不再从旧宿主生成或覆盖。`SdfOutline` 缓存体积内的局部轮廓点。`api.client.CutRenderer.show` 先广播 `CutEvent`，监听器可通过 `submit(ISdfVolumeSubmitter)` 接管一次世界空间切割效果。没有接管者时光之种绘制内容模块指定的粒子轮廓。
 
 `ChallengeRules.Configure` 在独立收容重载时为 `MEMORY`、`TRACE`、`MIRROR` 和 `ORDEAL` 提供 Java 默认值。调用 `get(mode)` 读取、`set(mode, rules)` 替换。数据包按模式 ID 覆盖整条规则，运行中的挑战保留启动时的参数。
 

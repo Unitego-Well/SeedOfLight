@@ -8,8 +8,6 @@ group = "org.unitego"
 version = providers.gradleProperty("modVersion").get()
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 java.withSourcesJar()
-sourceSets.main { java.srcDir("src/generated/spatial") }
-sourceSets.test { java.srcDir("src/generated/spatialTest") }
 
 val modId = providers.gradleProperty("modId").get()
 

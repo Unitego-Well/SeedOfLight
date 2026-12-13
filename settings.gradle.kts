@@ -7,6 +7,3 @@ pluginManagement {
 }
 
 rootProject.name = providers.gradleProperty("artifact").get()
-if (rootProject.name != "SeedOfLight" && file("../SeedOfLight/settings.gradle.kts").isFile) {
-    includeBuild("../SeedOfLight")
-}
