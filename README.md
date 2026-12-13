@@ -8,6 +8,8 @@ Minecraft 26.1.2，NeoForge 26.1.2.130，JDK 25。Mod ID 为 `seed_of_light`，�
 
 Rendering 归光之种。`api.animation.pose` 的 `LcSkeleton.parse`、`LcAnimationClip.parseAll`、`LcSkeletalPose` 提供骨架、动画采样与世界挂点计算，使用这些入口的消费者需提供 GeckoLib 5.5.3。玩家骨架解析在 `api.animation.player`，Molang 绑定在 `api.animation.adapter.geckolib`。不使用这些入口时不要求安装 GeckoLib。SDF 着色器通过 `#moj_import <seed_of_light:sdf_volume.glsl>` 引入，不需要旧宿主。
 
+`api.animation.BoneChain` 接收从根关节到末端的连续骨骼名。`reach(pose, root, target)` 以世界目标对齐根关节后执行至多六轮 CCD，不伸长骨骼，保留误差更小的姿态。`tip` 取末端世界坐标，`touches` 以给定全宽扫掠两采样点间的轴对齐立方体。`WearableRenderer` 的可选第四参数在提取阶段采样局部骨骼，不将宿主或活模型留给提交阶段。
+
 `FacilityRules.Incidents` 配置三鸟奖励、祝福人数、黑天鹅反击冷却与精神数值、融毁能源扣款。原九参数构造器仍可用，未指定的字段沿用默认值。
 
 `api.volume` 提供球、盒、胶囊、布尔组合、不可变位姿、距离查询与 GPU 打包。独立版 `src/generated/spatial` 是由联调仓 `tools/ExportSpatialApi.java` 重定位的源码快照，构建不读取其他仓库。客户端可监听 `CutEvent`，通过 `submit(ISdfVolumeSubmitter)` 接管一次世界空间切割效果。没有接管者时由内容模块提供基础显示。
