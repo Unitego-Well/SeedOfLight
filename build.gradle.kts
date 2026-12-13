@@ -43,6 +43,7 @@ dependencies {
     compileOnly("com.geckolib:geckolib-neoforge-26.1.2:5.5.3")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation("org.mockito:mockito-subclass:5.25.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -76,5 +77,14 @@ tasks.processResources {
 }
 
 tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
-tasks.test { useJUnitPlatform() }
+val offscreenWindow = providers.gradleProperty("offscreenWindow").orNull.toBoolean()
+tasks.test {
+    useJUnitPlatform {
+        if (offscreenWindow) includeTags("external-runtime") else excludeTags("external-runtime")
+    }
+    if (offscreenWindow) {
+        systemProperty("seedOfLight.test.offscreenWindow", "true")
+        outputs.upToDateWhen { false }
+    }
+}
 publishing.publications.register<MavenPublication>("mod") { from(components["java"]) }

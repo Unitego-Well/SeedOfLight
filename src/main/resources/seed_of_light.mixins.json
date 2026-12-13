@@ -3,6 +3,6 @@
   "minVersion": "0.8.7",
   "package": "org.unitego.seedoflight.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["PlayerModelMixin", "ItemInHandLayerMixin"],
+  "client": ["PlayerModelMixin", "ItemInHandLayerMixin", "SubWindowPositionMixin"],
   "injectors": { "defaultRequire": 1 }
 }

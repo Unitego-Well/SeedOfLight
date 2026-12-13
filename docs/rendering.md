@@ -8,6 +8,20 @@
 
 `api.text.TextGlyphAnimation` 可在两端编解码。`TextGlyphKeyframe` 时间从零开始并严格递增，旋转以度为单位，允许完整转圈和镜像缩放。`sample` 按相对游戏刻采样，非有限时间返回单位变换。`TextRevealMode` 表示显露顺序。此接口不注册全局文字着色器，也不打开原生子窗口。
 
+## 透明副窗口
+
+客户端渲染线程通过 [SubWindow](../src/main/java/org/unitego/seedoflight/api/client/window/SubWindow.java) 创建图层。每个句柄代表一个逻辑图层，多个图层共享同一个桌面副窗。以下示例创建一个半透明面板，`panel` 应由调用方持有，演出或界面结束后调用 `panel.close()`。
+
+```java
+var panel = SubWindow.open(SubWindowOptions.gui(24, 24, 120, 60),
+        context -> context.clear(0x80002040));
+```
+
+- `gui` 使用相对游戏内容区的 GUI 单位，`desktop` 使用绝对桌面坐标。`move`、`resize`、`setVisible` 调整图层。`close()` 可重复调用，已关闭的图层不能再次显示。退出世界时框架清理遗留图层。
+- `SubWindow.layer(order, options, content)` 用于稀疏内容。`prepare` 计算可见越界区域，`draw` 按传入视口绘制，可能同一帧调用两次。动画按共享帧时钟推进，不在 `draw` 内推进。按 `order` 从小到大绘制，同序保留创建顺序。
+- 窗口化时，允许浮动且鼠标穿透的越界图层按需共享一个透明副窗。首次实际越界才检查原生后端。全屏、最大化、平台不支持、原生呈现失败或同装旧宿主时只在游戏内合成。失焦或最小化时暂停。`mode()` 返回当前状态，`isVisible()` 只表示调用方是否请求显示。
+- 默认 `test` 不创建原生窗口。Windows 下显式运行 `./gradlew -PoffscreenWindow=true test --tests '*Win32DrawableTest'` 可用隐藏窗口检查 WGL 上下文和帧缓冲恢复，不验证桌面可见效果。
+
 ## 骨骼与姿态
 
 Rendering 归光之种。`api.animation.pose` 的 `LcSkeleton.parse`、`LcAnimationClip.parseAll`、`LcSkeletalPose` 提供骨架、动画采样与世界挂点计算，使用这些入口的消费者需提供 GeckoLib 5.5.3。玩家骨架解析在 `api.animation.player`，Molang 绑定在 `api.animation.adapter.geckolib`。不使用这些入口时不要求安装 GeckoLib。SDF 着色器通过 `#moj_import <seed_of_light:sdf_volume.glsl>` 引入，不需要旧宿主。
