@@ -73,6 +73,27 @@ class VirtualSpaceTest {
 		}
 	}
 
+	@Test void staticDescendantsReusePosesUntilAnAncestorOrLocalOffsetChanges() {
+		try (var space = new VirtualSpace()) {
+			var root = space.spawn(LcTransform.identity(), 10, () -> true, node -> true);
+			var child = root.attach(LcTransform.identity(), 10, node -> true);
+			var leaf = child.attach(LcTransform.identity(), 10, node -> true);
+			var initial = leaf.world();
+			space.tick();
+			assertSame(initial, leaf.world());
+			child.moveTo(new Vec3(0, 2, 0));
+			space.tick();
+			assertSame(initial, leaf.previous());
+			assertEquals(new Vec3(0, 2, 0), leaf.world().position());
+			root.moveTo(new Vec3(3, 0, 0));
+			space.tick();
+			assertEquals(new Vec3(3, 2, 0), leaf.world().position());
+			space.tick();
+			assertSame(leaf.previous(), leaf.world());
+			assertEquals(4, leaf.age());
+		}
+	}
+
 	@Test void additionsWaitForNextTickAndLastTickStillRuns() {
 		try (var space = new VirtualSpace()) {
 			var created = new AtomicBoolean();

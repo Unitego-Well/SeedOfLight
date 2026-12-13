@@ -147,7 +147,7 @@ public final class VirtualSpace implements AutoCloseable {
 						continue;
 					}
 					node.previous = node.world;
-					if (node.parent != null) node.world = node.parent.world.compose(node.local);
+					if (node.parent != null && node.parent.world != node.parentPose) node.refreshPose();
 					node.age++;
 					if (!node.update.test(node) || node.age >= node.lifetime) node.close();
 				} catch (RuntimeException | Error failure) {
@@ -180,6 +180,7 @@ public final class VirtualSpace implements AutoCloseable {
 		private final BooleanSupplier available;
 		private final Predicate<Node> update;
 		private LcTransform local;
+		private LcTransform parentPose;
 		private LcTransform previous;
 		private LcTransform world;
 		private int age;
@@ -221,7 +222,12 @@ public final class VirtualSpace implements AutoCloseable {
 		public void setLocal(LcTransform value) {
 			if (removed) throw new IllegalStateException("Virtual object removed");
 			local = Objects.requireNonNull(value);
-			world = parent == null ? local : parent.world.compose(local);
+			refreshPose();
+		}
+
+		private void refreshPose() {
+			parentPose = parent == null ? null : parent.world;
+			world = parentPose == null ? local : parentPose.compose(local);
 		}
 
 		public void moveTo(Vec3 position) {
