@@ -23,6 +23,20 @@
 
 `ChallengeRules.Configure` 在独立收容重载时为 `MEMORY`、`TRACE`、`MIRROR` 和 `ORDEAL` 提供 Java 默认值。调用 `get(mode)` 读取、`set(mode, rules)` 替换。数据包按模式 ID 覆盖整条规则，运行中的挑战保留启动时的参数。
 
+### 镇压与挑战掉落
+
+在 `FacilityRules.Configure` 或 `ChallengeRules.Configure` 监听器中调用 `withLootTable` 返回规则副本，保留其他配置。`table` 是 `ResourceKey<LootTable>`，使用原版实体掉落上下文。指定表后不再发放默认碎片。
+
+```java
+var table = ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse("example:entities/bonus"));
+NeoForge.EVENT_BUS.addListener((FacilityRules.Configure event) ->
+        event.set(event.rules().withLootTable(table)));
+NeoForge.EVENT_BUS.addListener((ChallengeRules.Configure event) -> {
+    var mode = ChallengeRules.Mode.TRACE;
+    event.set(mode, event.get(mode).withLootTable(table));
+});
+```
+
 ## 工作奖励
 
 - `containment.GatherWorkRewardsEvent`：每次服务器资源重载重新收集。可注册 `WorkReward`，也可直接注册 Java 回调。`GatherBlueprintsEvent` 接收 `ResearchBlueprint`。Java 同类规则 ID 不可重复；同 ID 数据包覆盖 Java 默认值。
