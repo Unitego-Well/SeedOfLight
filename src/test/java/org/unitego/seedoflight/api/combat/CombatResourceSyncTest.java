@@ -23,6 +23,7 @@ import org.mockito.ArgumentMatchers;
 import org.mockito.MockMakers;
 import org.unitego.seedoflight.api.combat.ResourceDamageEvent.Resource;
 import org.unitego.seedoflight.api.containment.WorkRisk.Channel;
+import org.unitego.seedoflight.events.ResourceBreakTestTypes;
 
 import java.util.ArrayList;
 import java.util.Map;
@@ -35,7 +36,7 @@ class CombatResourceSyncTest {
 	private final ServerLevel level = mock(ServerLevel.class, withSettings().mockMaker(MockMakers.INLINE));
 	private final LivingEntity target = entity(level);
 
-	private static LivingEntity entity(Level level) {
+	static LivingEntity entity(Level level) {
 		// Exercise NeoForge's real attachment storage while intercepting the server's syncData calls.
 		var entity = mock(LivingEntity.class, withSettings().mockMaker(MockMakers.INLINE).defaultAnswer(call -> {
 			var owner = call.getMethod().getDeclaringClass();
@@ -137,6 +138,25 @@ class CombatResourceSyncTest {
 		NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(target));
 		verify(target, never()).syncData(CombatAttachments.CURRENT_VALUES.get());
 		verify(target, never()).syncData(CombatAttachments.BREAK.get());
+	}
+
+	@Test void registeredTypesReachLateObserversWhoCannotChangeEitherAssignment() {
+		ResourceBreaks.setPanicType(target, ResourceBreakTestTypes.PANIC);
+		ResourceBreaks.setSoulType(target, ResourceBreakTestTypes.SOUL);
+		CombatResources.resolve(target, Map.of(Channel.SPIRIT, 21F, Channel.THE_SOUL, 20F));
+		var client = startTracking(CombatAttachments.CURRENT_VALUES.get());
+		var received = ResourceBreaks.snapshot(client);
+		assertSame(ResourceBreakTestTypes.PANIC.get(), received.panicType().orElseThrow().value());
+		assertSame(ResourceBreakTestTypes.SOUL.get(), received.soulType().orElseThrow().value());
+		assertFalse(received.panicBroken());
+		assertTrue(received.soulBroken());
+		assertEquals(0.25, received.soulHealthPenaltyRatio());
+		assertTrue(ResourceBreaks.preventsCombat(client));
+		ResourceBreaks.setPanicType(client, PanicTypes.PANIC);
+		ResourceBreaks.setSoulType(client, SoulTypes.FINAL_CURTAIN);
+		NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(client));
+		assertEquals(received, ResourceBreaks.snapshot(client));
+		assertTrue(client.getPersistentData().isEmpty());
 	}
 
 	@Test void diskJoinPublishesAbsoluteValuesWithoutCopyingPrivateDataOrChangingServerReads() {

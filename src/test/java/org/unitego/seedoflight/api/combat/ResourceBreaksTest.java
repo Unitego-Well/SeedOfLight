@@ -205,15 +205,15 @@ class ResourceBreaksTest {
 	@Test void explicitPanicTypesRetainTheirOwnLowAndBrokenMultipliers() {
 		state.putString("panic_type", "lobecorp:atrophied");
 		CombatResources.resolve(target, Map.of(Channel.SPIRIT, 21F));
-		assertEquals(0.8, ResourceBreaks.outgoing(target));
+		assertEquals(0.8F, ResourceBreaks.outgoing(target));
 		CombatResources.resolve(target, Map.of(Channel.SPIRIT, 19F));
-		assertEquals(0.6, ResourceBreaks.outgoing(target));
+		assertEquals(0.6F, ResourceBreaks.outgoing(target));
 		assertFalse(ResourceBreaks.preventsCombat(target));
 		state.putString("panic_type", "lobecorp:agitated");
-		assertEquals(1.3, ResourceBreaks.outgoing(target));
+		assertEquals(1.3F, ResourceBreaks.outgoing(target));
 		CombatResources.restore(target, Resource.SPIRIT, 20);
 		CombatResources.resolve(target, Map.of(Channel.SPIRIT, 1F));
-		assertEquals(1.15, ResourceBreaks.outgoing(target));
+		assertEquals(1.15F, ResourceBreaks.outgoing(target));
 	}
 
 	@Test void soulPenaltyTracksCurrentRatioAndRecoveryDeadline() {
@@ -234,7 +234,13 @@ class ResourceBreaksTest {
 		assertEquals(100, health.getValue());
 		assertEquals(0, until);
 		assertFalse(state.getBooleanOr("soul_broken", true));
-		assertEquals(0.25, ResourceBreaks.penalty("lobecorp:fractured_echo", 10, 20));
-		assertEquals(0, ResourceBreaks.penalty("extra:unknown", 0, 20));
+		ResourceBreaks.setSoulType(target, SoulTypes.FRACTURED_ECHO);
+		CombatResources.resolve(target, Map.of(Channel.THE_SOUL, 10F));
+		assertEquals(0.25, ResourceBreaks.snapshot(target).soulHealthPenaltyRatio());
+		assertEquals(75, health.getValue());
+		state.putString("soul_type", "extra:unknown");
+		CombatResources.resolve(target, Map.of(Channel.THE_SOUL, 10F));
+		assertEquals(0, ResourceBreaks.snapshot(target).soulHealthPenaltyRatio());
+		assertEquals(100, health.getValue());
 	}
 }

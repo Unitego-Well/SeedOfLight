@@ -79,13 +79,14 @@ public final class CombatAttributes {
 
 	public static void init(IEventBus bus) {
 		REGISTER.register(bus);
-		ResourceBreaks.init();
+		ResourceBreaks.init(bus);
 		ResourceRecovery.init();
 		NeoForge.EVENT_BUS.addListener(CombatAttributes::copyVirtues);
 		NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
 			if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity living) {
 				CombatAttachments.DangerState.join(living, event.loadedFromDisk());
 				ResourceRecovery.join(living, event.loadedFromDisk());
+				ResourceBreaks.join(living);
 				Virtues.refresh(living);
 			}
 		});

@@ -21,16 +21,10 @@ final class ResourceRecovery {
 	}
 
 	static void join(LivingEntity living, boolean loadedFromDisk) {
-		if (living.hasData(CombatAttachments.RESOURCES)) {
-			if (!living.hasData(CombatAttachments.BREAK)) ResourceBreaks.refresh(living);
-			return;
-		}
+		if (living.hasData(CombatAttachments.RESOURCES)) return;
 		var data = living.getPersistentData();
 		boolean saved = data.contains("containment:rationality") || data.contains("containment:soul");
-		if (saved) {
-			CombatAttachments.CurrentValues.sync(living, data);
-			if (!living.hasData(CombatAttachments.BREAK)) ResourceBreaks.refresh(living);
-		}
+		if (saved) CombatAttachments.CurrentValues.sync(living, data);
 		if (living instanceof Player || data.getBooleanOr("seed_of_light:resources_initialized", false)) return;
 		// Independent balances are created lazily. Remember the first join even while both pools are full.
 		data.putBoolean("seed_of_light:resources_initialized", true);

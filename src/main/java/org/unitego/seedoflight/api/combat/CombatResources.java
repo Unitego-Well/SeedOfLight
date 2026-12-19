@@ -146,7 +146,7 @@ public final class CombatResources {
 			} else if (remaining != current) {
 				target.setData(CombatAttachments.RESOURCES, balances.with(resource, remaining, limit));
 			}
-			ResourceBreaks.refresh(target);
+			if (remaining != current) ResourceBreaks.changed(target, resource);
 		}
 		if (cost > 0 && remaining < current) {
 			float lost = (float) Math.min(Float.MAX_VALUE, (double) current - remaining);
