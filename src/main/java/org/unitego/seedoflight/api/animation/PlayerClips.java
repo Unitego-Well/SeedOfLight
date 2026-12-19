@@ -1,7 +1,9 @@
 package org.unitego.seedoflight.api.animation;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -17,6 +19,8 @@ import org.unitego.seedoflight.api.transform.LcTransform;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -25,19 +29,49 @@ public final class PlayerClips {
 	private static final LcAnimationMirror MIRROR = new LcAnimationMirror(Map.of(
 			"right_arm", "left_arm", "right_leg", "left_leg", "right_item", "left_item"));
 	private static final LcSkeleton RIG = LcSkeleton.parse(read(PlayerClips.class, "/data/seed_of_light/rig/player.geo.json"));
+	private final Identifier source;
 	private final Map<String, LcAnimationClip> right;
 	private final Map<String, LcAnimationClip> left;
 
 	public PlayerClips(Class<?> owner, Identifier source, List<String> names) {
-		var path = "/data/" + source.getNamespace() + "/animations/player/" + source.getPath() + ".animation.json";
-		var root = JsonParser.parseString(read(owner, path)).getAsJsonObject();
+		var path = "/data/" + source.getNamespace() + "/" + file(source).getPath();
+		this(source, names, JsonParser.parseString(read(owner, path)).getAsJsonObject(), null);
+	}
+
+	private static Identifier file(Identifier source) {
+		return source.withPrefix("animations/player/").withSuffix(".animation.json");
+	}
+
+	private PlayerClips(Identifier source, Collection<String> names, JsonObject root, PlayerClips fallback) {
+		this.source = source;
 		var clips = root.getAsJsonObject("animations");
 		clips.keySet().retainAll(names);
-		right = LcAnimationClip.parseAll(root.deepCopy()).clips();
-		for (var name : names) MIRROR.derive(root, name, source);
-		left = LcAnimationClip.parseAll(root).clips();
-		if (!right.keySet().containsAll(names) || !left.keySet().containsAll(names)) {
-			throw new IllegalArgumentException("Invalid player clips in " + path);
+		var originals = LcAnimationClip.parseAll(root.deepCopy()).clips();
+		for (var name : clips.keySet()) MIRROR.derive(root, name, source);
+		var mirrors = LcAnimationClip.parseAll(root).clips();
+		var required = fallback == null ? names : clips.keySet();
+		if (!originals.keySet().containsAll(required) || !mirrors.keySet().containsAll(required)) {
+			throw new IllegalArgumentException("Invalid player clips in " + file(source));
+		}
+		right = fallback == null ? originals : overlay(fallback.right, originals);
+		left = fallback == null ? mirrors : overlay(fallback.left, mirrors);
+	}
+
+	private static Map<String, LcAnimationClip> overlay(Map<String, LcAnimationClip> base,
+	                                                    Map<String, LcAnimationClip> overrides) {
+		var merged = new HashMap<>(base);
+		merged.putAll(overrides);
+		return Map.copyOf(merged);
+	}
+
+	/// 只替换声明过的片段，同一代的原片段和镜像一起发布。活动播放可继续持有旧实例。
+	public PlayerClips withOverrides(ResourceManager resources) {
+		var resource = resources.getResource(file(source));
+		if (resource.isEmpty()) return this;
+		try (var reader = resource.get().openAsReader()) {
+			return new PlayerClips(source, right.keySet(), JsonParser.parseReader(reader).getAsJsonObject(), this);
+		} catch (IOException | RuntimeException failure) {
+			throw new IllegalArgumentException("Cannot load player clips from " + file(source), failure);
 		}
 	}
 
