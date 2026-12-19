@@ -49,33 +49,43 @@ final class HordeBatchTransform {
 		put(parameters, 8, destination.subtract(origin));
 		parameters[11] = scene.rows();
 		parameters[14] = (float) (animationTicks * scale);
+		// 旧资源包仍读取路线头中的亮度，新版在最终落点独立采光。
 		var probe = BlockPos.containing(via).above();
-		parameters[16] = level.getBrightness(LightLayer.BLOCK, probe);
-		parameters[17] = level.getBrightness(LightLayer.SKY, probe);
+		boolean loaded = level.getChunk(probe.getX() >> 4, probe.getZ() >> 4, ChunkStatus.FULL, false) != null;
+		parameters[16] = loaded ? level.getBrightness(LightLayer.BLOCK, probe) : 0;
+		parameters[17] = loaded ? level.getBrightness(LightLayer.SKY, probe) : 15;
 		return origin;
 	}
 
 	private static Vec3 ground(LevelReader level, Vec3 camera, Vec3 point) {
 		var anchor = BlockPos.containing(point);
-		if (Math.abs(anchor.getX() - Math.floor(camera.x)) > NEAR_RADIUS
-				|| Math.abs(anchor.getZ() - Math.floor(camera.z)) > NEAR_RADIUS
+		if (!near(camera, anchor.getX(), anchor.getZ())
 				|| level.getChunk(anchor.getX() >> 4, anchor.getZ() >> 4, ChunkStatus.FULL, false) == null) {
 			return point;
 		}
+		return new Vec3(point.x, useGround(support(level, anchor), point.y), point.z);
+	}
 
+	static boolean near(Vec3 camera, int x, int z) {
+		return Math.abs(x - Math.floor(camera.x)) <= NEAR_RADIUS && Math.abs(z - Math.floor(camera.z)) <= NEAR_RADIUS;
+	}
+
+	static double useGround(double height, double routeHeight) {
+		return height <= routeHeight + 1 && height >= routeHeight - MAX_DROP ? height : routeHeight;
+	}
+
+	static double support(LevelReader level, BlockPos anchor) {
 		// 从路线所在层向下找支撑，避免地下设施的浪潮吸附到屋顶。
 		for (int depth = 0; depth <= MAX_DROP + 1; depth++) {
 			var floor = anchor.below(depth);
 			var state = level.getBlockState(floor);
-			if (!state.getFluidState().isEmpty()) return point;
+			if (!state.getFluidState().isEmpty()) return Double.NaN;
 			var shape = state.getCollisionShape(level, floor);
 			if (shape.isEmpty()) continue;
-			double height = floor.getY() + shape.max(Direction.Axis.Y);
-			if (height > point.y + 1 || height < point.y - MAX_DROP
-					|| !clear(level, floor.above()) || !clear(level, floor.above(2))) return point;
-			return new Vec3(point.x, height, point.z);
+			if (!clear(level, floor.above()) || !clear(level, floor.above(2))) return Double.NaN;
+			return floor.getY() + shape.max(Direction.Axis.Y);
 		}
-		return point;
+		return Double.NaN;
 	}
 
 	private static boolean clear(LevelReader level, BlockPos position) {

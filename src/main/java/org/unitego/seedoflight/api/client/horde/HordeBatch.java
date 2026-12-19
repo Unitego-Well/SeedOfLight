@@ -20,12 +20,12 @@ import org.joml.Vector4f;
 import org.lwjgl.system.MemoryUtil;
 import org.unitego.seedoflight.api.horde.HordeWave;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
-import java.util.UUID;
 
 public final class HordeBatch implements AutoCloseable {
 	private static final Identifier SHADER = Identifier.parse("seed_of_light:core/horde_batch");
@@ -37,9 +37,10 @@ public final class HordeBatch implements AutoCloseable {
 			.withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true))
 			.withColorTargetState(ColorTargetState.DEFAULT).build();
 	private final HordeVisualDefinition visual;
-	private final Map<UUID, HordeSplitState> splits = new HashMap<>();
+	private final Map<HordeWave, HordeBatchMotion> motions = new HashMap<>();
+	private final HordeBatchTerrain terrain = new HordeBatchTerrain();
 	private List<HordeWave> previous = List.of();
-	private final float[] parameters = new float[20];
+	private float[] parameters = new float[HordeBatchMotion.HEADER];
 	private Object generation;
 	private GpuBuffer vertices;
 	private HordeDataTexture animation;
@@ -54,7 +55,7 @@ public final class HordeBatch implements AutoCloseable {
 		if (generation != current) {
 			if (generation != null) {
 				releaseModel();
-				splits.values().forEach(HordeSplitState::releaseTexture);
+				motions.values().forEach(motion -> motion.split.releaseTexture());
 			}
 			HordeMeshCache.retain(visual, current);
 			generation = current;
@@ -77,7 +78,6 @@ public final class HordeBatch implements AutoCloseable {
 			parameters[13] = mesh.geometryFrames();
 			animationTicks = mesh.duration() * 20;
 			animation = new HordeDataTexture("Horde baked motion", mesh.frameVertices());
-			wave = new HordeDataTexture("Horde route", parameters);
 			vertices = device.createBuffer(() -> "Horde mesh", GpuBuffer.USAGE_VERTEX, data.flip());
 			return true;
 		} catch (RuntimeException failure) {
@@ -91,11 +91,12 @@ public final class HordeBatch implements AutoCloseable {
 	public int draw(List<HordeWave> scenes, Map<String, RegionBox> obstacles, Matrix4fc modelView, double time) {
 		if (!previous.equals(scenes)) {
 			previous = List.copyOf(scenes);
-			splits.entrySet().removeIf(entry -> {
-				if (scenes.stream().anyMatch(scene -> scene.id().equals(entry.getKey()))) return false;
-				entry.getValue().close();
+			motions.entrySet().removeIf(entry -> {
+				if (scenes.contains(entry.getKey())) return false;
+				entry.getValue().split.close();
 				return true;
 			});
+			if (scenes.isEmpty()) terrain.clear();
 		}
 		if (scenes.isEmpty() || !prepare()) return 0;
 		var game = Minecraft.getInstance();
@@ -106,6 +107,7 @@ public final class HordeBatch implements AutoCloseable {
 		var depth = RenderSystem.outputDepthTextureOverride != null ? RenderSystem.outputDepthTextureOverride : target.getDepthTextureView();
 		if (color == null || depth == null) return 0;
 		var camera = game.gameRenderer.getMainCamera().position();
+		terrain.begin(level, level.getGameTime());
 		var transforms = RenderSystem.getDynamicUniforms().writeTransform(modelView, new Vector4f(1), new Vector3f(), new Matrix4f());
 		var sequential = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
 		var indexBuffer = sequential.getBuffer(indices);
@@ -115,11 +117,19 @@ public final class HordeBatch implements AutoCloseable {
 		for (var scene : scenes) {
 			var origin = HordeBatchTransform.writeRoute(parameters, level, scene, camera, time, animationTicks);
 			if (origin == null) continue;
-			var split = splits.computeIfAbsent(scene.id(), ignored -> new HordeSplitState());
+			var motion = motions.computeIfAbsent(scene, HordeBatchMotion::new);
+			var split = motion.split;
 			split.update(obstacles, origin, time);
 			parameters[15] = split.count();
-			wave.update(0, parameters, 0, parameters.length);
-			int count = scene.columns() * scene.rows();
+			int words = HordeBatchMotion.HEADER + scene.columns() * scene.rows() * HordeBatchMotion.STRIDE;
+			if (words > parameters.length) {
+				parameters = Arrays.copyOf(parameters, Integer.highestOneBit(words - 1) << 1);
+				if (wave != null) wave.close();
+				wave = null;
+			}
+			int count = motion.write(parameters, terrain, split.circles(), origin, camera, time);
+			if (wave == null) wave = new HordeDataTexture("Horde route and poses", parameters);
+			else wave.update(0, parameters, 0, words);
 			try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
 					() -> "Seed of Light horde", color, OptionalInt.empty(), depth, OptionalDouble.empty())) {
 				pass.setPipeline(PIPELINE);
@@ -146,14 +156,16 @@ public final class HordeBatch implements AutoCloseable {
 		vertices = null;
 		animation = null;
 		wave = null;
+		terrain.clear();
 		if (generation != null) HordeMeshCache.release(visual, generation);
 		generation = null;
 	}
 
 	@Override public void close() {
 		releaseModel();
-		splits.values().forEach(HordeSplitState::close);
-		splits.clear();
+		motions.values().forEach(motion -> motion.split.close());
+		motions.clear();
+		parameters = new float[HordeBatchMotion.HEADER];
 		previous = List.of();
 	}
 }
