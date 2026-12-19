@@ -1,8 +1,8 @@
 package org.unitego.seedoflight.api.combat;
 
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import org.unitego.seedoflight.api.combat.ResourceDamageEvent.Resource;
 
@@ -14,16 +14,26 @@ final class ResourceRecovery {
 	private long nextSoul;
 
 	static void init() {
-		NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
-			if (!event.loadedFromDisk() || event.getLevel().isClientSide()
-					|| !(event.getEntity() instanceof LivingEntity living) || living.hasData(CombatAttachments.BREAK)) return;
-			var data = living.getPersistentData();
-			if (data.contains("containment:rationality") || data.contains("containment:soul")) ResourceBreaks.refresh(living);
-		});
 		NeoForge.EVENT_BUS.addListener((LivingDamageEvent.Post event) -> {
 			if (event.getHealthDamage() > 0) pause(event.getEntity());
 		});
 		NeoForge.EVENT_BUS.addListener((ResourceDamageEvent.Loss event) -> pause(event.target()));
+	}
+
+	static void join(LivingEntity living, boolean loadedFromDisk) {
+		if (living.hasData(CombatAttachments.RESOURCES)) return;
+		var data = living.getPersistentData();
+		boolean saved = data.contains("containment:rationality") || data.contains("containment:soul");
+		if (saved && !living.hasData(CombatAttachments.BREAK)) ResourceBreaks.refresh(living);
+		if (living instanceof Player || data.getBooleanOr("seed_of_light:resources_initialized", false)) return;
+		// Independent balances are created lazily. Remember the first join even while both pools are full.
+		data.putBoolean("seed_of_light:resources_initialized", true);
+		if (loadedFromDisk || saved || living.hasData(CombatAttachments.BREAK)) return;
+		double maximum = living.getMaxHealth() * 0.5;
+		var mind = living.getAttribute(MAX_RATIONALITY);
+		var soul = living.getAttribute(MAX_SOUL);
+		if (mind != null) mind.setBaseValue(maximum);
+		if (soul != null) soul.setBaseValue(maximum);
 	}
 
 	private static long deadline(long now, double seconds) {

@@ -61,7 +61,10 @@ public final class CombatAttributes {
 		ResourceBreaks.init();
 		ResourceRecovery.init();
 		NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
-			if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity living) Virtues.refresh(living);
+			if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity living) {
+				ResourceRecovery.join(living, event.loadedFromDisk());
+				Virtues.refresh(living);
+			}
 		});
 		NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, (LivingIncomingDamageEvent event) -> {
 			double multiplier = event.getEntity().getAttributeValue(DAMAGE_TAKEN);

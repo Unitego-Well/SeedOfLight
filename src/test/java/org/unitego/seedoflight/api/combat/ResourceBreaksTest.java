@@ -8,6 +8,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,32 @@ class ResourceBreaksTest {
 			until = call.getArgument(1);
 			return old;
 		}).when(target).setData(eq(CombatAttachments.RECOVERY), anyLong());
+	}
+
+	@Test void firstJoinSetsBothPoolsOnceBeforeVirtuesAndKeepsFullBalancesLazy() {
+		var mind = new AttributeInstance(CombatAttributes.MAX_RATIONALITY, ignored -> {});
+		var soul = new AttributeInstance(CombatAttributes.MAX_SOUL, ignored -> {});
+		when(target.getAttribute(CombatAttributes.MAX_RATIONALITY)).thenReturn(mind);
+		when(target.getAttribute(CombatAttributes.MAX_SOUL)).thenReturn(soul);
+		when(target.getAttributeValue(CombatAttributes.MAX_RATIONALITY)).thenAnswer(call -> mind.getValue());
+		when(target.getAttributeValue(CombatAttributes.MAX_SOUL)).thenAnswer(call -> soul.getValue());
+		when(target.getMaxHealth()).thenReturn(75F);
+		NeoForge.EVENT_BUS.post(new EntityJoinLevelEvent(target, level, false));
+		assertEquals(37.5, CombatResources.balance(target, Resource.SPIRIT));
+		assertEquals(37.5, CombatResources.balance(target, Resource.SOUL));
+		assertFalse(data.contains("containment:rationality"));
+		when(target.getMaxHealth()).thenReturn(100F);
+		NeoForge.EVENT_BUS.post(new EntityJoinLevelEvent(target, level, false));
+		assertEquals(37.5, mind.getBaseValue());
+		assertEquals(37.5, soul.getBaseValue());
+	}
+
+	@Test void diskLoadFollowedByTransferKeepsEarlierMaxima() {
+		var maximum = target.getAttribute(CombatAttributes.MAX_RATIONALITY);
+		when(target.getMaxHealth()).thenReturn(75F);
+		NeoForge.EVENT_BUS.post(new EntityJoinLevelEvent(target, level, true));
+		NeoForge.EVENT_BUS.post(new EntityJoinLevelEvent(target, level, false));
+		verify(maximum, never()).setBaseValue(anyDouble());
 	}
 
 	private void enableRecovery() {
