@@ -12,6 +12,29 @@ import static org.junit.jupiter.api.Assertions.*;
 /// 检查同一姿态时间的分割几何、退场和重入。
 public class HordeSplitPreparationTest {
 	@Test
+	public void movingTheGroundKeepsActiveAndRetiringCirclesAtTheirWorldPositions() {
+		var regions = Map.of("source", box(0));
+		var origin = new Vec3(0.5, 0, 0.5);
+		try (var split = new HordeSplitState()) {
+			split.updateCircles(regions, origin, 0);
+			split.updateCircles(regions, origin, 20);
+			var before = split.circles().getFirst().bounds(origin);
+			split.releaseTexture();
+			var lifted = origin.add(0, 0.5, 0);
+			split.updateCircles(regions, lifted, 20);
+			assertEquals(before, split.circles().getFirst().bounds(lifted));
+			var lowered = origin.add(0, -3, 0);
+			split.updateCircles(Map.of(), lowered, 21);
+			assertEquals(before, split.circles().getFirst().bounds(lowered));
+			split.releaseTexture();
+			split.updateCircles(Map.of(), lifted, 41);
+			var retiring = split.circles().getFirst().bounds(lifted);
+			assertEquals(before.y(), retiring.y());
+			assertEquals(before.radius() * 0.5, retiring.radius());
+		}
+	}
+
+	@Test
 	public void closedSplitRebuildsAtTheSameTime() {
 		var regions = Map.of("local", box(0));
 		try (var split = new HordeSplitState()) {

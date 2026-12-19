@@ -262,7 +262,7 @@ public class HordeMeshCache {
 		private final Map<String, BoneSnapshot> snapshots = new HashMap<>();
 		private final BoneSnapshots accessor = name -> Optional.ofNullable(snapshots.get(name));
 		private final Capture output = new Capture();
-		private final PoseStack stack = new PoseStack();
+		private final PoseStack stack = HordeBatchTransform.modelPose();
 		private PreparationStage stage = PreparationStage.MODEL_RESOURCE;
 		private String modelJson = "";
 		private String animationJson = "";
@@ -360,7 +360,7 @@ public class HordeMeshCache {
 			if (bones.get(bone).bone() instanceof CuboidGeoBone cuboid && cube < cuboid.cubes.length) {
 				output.bone = bone;
 				int first = output.size / VERTEX_STRIDE;
-				cuboid.cubes[cube++].render(new PoseStack(), output, 0, 0, -1);
+				cuboid.cubes[cube++].render(stack, output, 0, 0, -1);
 				cubes.add(new HordeMeshReduction.Cube(first, output.size / VERTEX_STRIDE - first, bone));
 				return;
 			}

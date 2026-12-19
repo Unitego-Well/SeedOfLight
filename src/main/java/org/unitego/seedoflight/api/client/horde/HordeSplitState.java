@@ -42,6 +42,7 @@ public class HordeSplitState implements AutoCloseable {
 	private int capacity = INITIAL_CAPACITY;
 	private int count;
 	private double lastTime = Double.NaN;
+	private Vec3 lastOrigin = Vec3.ZERO;
 
 	/// 引导带和固定外扩随小圆一起退场，与 GPU 的 smoothstep 保持一致。
 	public static double influence(double radius) {
@@ -106,9 +107,18 @@ public class HordeSplitState implements AutoCloseable {
 		double delta = Double.isNaN(lastTime) ? 0 : Math.max(0, time - lastTime);
 		lastTime = time;
 		double alpha = 1.0 - Math.exp(-SMOOTHING * delta / 20.0);
-		for (var entry : shapes.entrySet()) {
-			entry.getValue().seen = false;
+		// 路线起点的贴地高度可随区块和方块变化，先将历史圆换到新原点，再平滑世界中的实际移动。
+		boolean moved = !lastOrigin.equals(origin);
+		var shift = moved ? lastOrigin.subtract(origin) : Vec3.ZERO;
+		for (var shape : shapes.values()) {
+			shape.seen = false;
+			if (moved) {
+				var circle = shape.current;
+				shape.current = new Circle(circle.centerX + shift.x, circle.centerZ + shift.z,
+						circle.radius, circle.minimumY + shift.y, circle.maximumY + shift.y);
+			}
 		}
+		lastOrigin = origin;
 		for (var entry : regions.entrySet()) {
 			var box = entry.getValue();
 			double radius = Math.max(box.sizeX(), box.sizeZ()) * 0.5;
@@ -257,12 +267,17 @@ public class HordeSplitState implements AutoCloseable {
 		return circleSnapshot;
 	}
 
-	@Override
-	public void close() {
+	/// 资源重载仅重建纹理，下一帧按原有进度重新上传活动圆和退场圆。
+	void releaseTexture() {
 		if (texture != null) {
 			texture.close();
 			texture = null;
 		}
+	}
+
+	@Override
+	public void close() {
+		releaseTexture();
 		shapes.clear();
 		circleSnapshot = List.of();
 		bridgeWeights.clear();
@@ -270,6 +285,7 @@ public class HordeSplitState implements AutoCloseable {
 		capacity = INITIAL_CAPACITY;
 		words = new int[capacity * WORDS];
 		lastTime = Double.NaN;
+		lastOrigin = Vec3.ZERO;
 	}
 
 	/// 一个已经平滑过的割圆；坐标为事件局部坐标，世界几何在 CPU 侧完成换算。

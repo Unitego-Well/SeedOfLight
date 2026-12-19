@@ -12,10 +12,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.LightLayer;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
@@ -48,13 +45,17 @@ public final class HordeBatch implements AutoCloseable {
 	private HordeDataTexture animation;
 	private HordeDataTexture wave;
 	private int indices;
+	private float animationTicks;
 
 	public HordeBatch(HordeVisualDefinition visual) { this.visual = visual; }
 
 	public boolean prepare() {
 		var current = GeckoLibResources.getBakedModels();
 		if (generation != current) {
-			if (generation != null) close();
+			if (generation != null) {
+				releaseModel();
+				splits.values().forEach(HordeSplitState::releaseTexture);
+			}
 			HordeMeshCache.retain(visual, current);
 			generation = current;
 		}
@@ -74,7 +75,7 @@ public final class HordeBatch implements AutoCloseable {
 			indices = mesh.vertexCount() / 4 * 6;
 			parameters[12] = mesh.vertexCount();
 			parameters[13] = mesh.geometryFrames();
-			parameters[14] = mesh.duration() * 20;
+			animationTicks = mesh.duration() * 20;
 			animation = new HordeDataTexture("Horde baked motion", mesh.frameVertices());
 			wave = new HordeDataTexture("Horde route", parameters);
 			vertices = device.createBuffer(() -> "Horde mesh", GpuBuffer.USAGE_VERTEX, data.flip());
@@ -112,19 +113,11 @@ public final class HordeBatch implements AutoCloseable {
 		var texture = game.getTextureManager().getTexture(visual.texture());
 		int submitted = 0;
 		for (var scene : scenes) {
-			var origin = Vec3.atBottomCenterOf(scene.start());
+			var origin = HordeBatchTransform.writeRoute(parameters, level, scene, camera, time, animationTicks);
+			if (origin == null) continue;
 			var split = splits.computeIfAbsent(scene.id(), ignored -> new HordeSplitState());
 			split.update(obstacles, origin, time);
-			put(0, origin.subtract(camera));
-			parameters[3] = (float) (time - scene.started());
-			put(4, Vec3.atBottomCenterOf(scene.via()).subtract(origin));
-			parameters[7] = scene.columns();
-			put(8, Vec3.atBottomCenterOf(scene.end()).subtract(origin));
-			parameters[11] = scene.rows();
 			parameters[15] = split.count();
-			BlockPos probe = scene.via().above();
-			parameters[16] = level.getBrightness(LightLayer.BLOCK, probe);
-			parameters[17] = level.getBrightness(LightLayer.SKY, probe);
 			wave.update(0, parameters, 0, parameters.length);
 			int count = scene.columns() * scene.rows();
 			try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
@@ -146,23 +139,21 @@ public final class HordeBatch implements AutoCloseable {
 		return submitted;
 	}
 
-	private void put(int index, Vec3 point) {
-		parameters[index] = (float) point.x;
-		parameters[index + 1] = (float) point.y;
-		parameters[index + 2] = (float) point.z;
-	}
-
-	@Override public void close() {
+	private void releaseModel() {
 		if (vertices != null) vertices.close();
 		if (animation != null) animation.close();
 		if (wave != null) wave.close();
 		vertices = null;
 		animation = null;
 		wave = null;
+		if (generation != null) HordeMeshCache.release(visual, generation);
+		generation = null;
+	}
+
+	@Override public void close() {
+		releaseModel();
 		splits.values().forEach(HordeSplitState::close);
 		splits.clear();
 		previous = List.of();
-		if (generation != null) HordeMeshCache.release(visual, generation);
-		generation = null;
 	}
 }

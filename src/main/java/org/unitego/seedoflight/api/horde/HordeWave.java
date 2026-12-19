@@ -31,7 +31,13 @@ public record HordeWave(UUID id, Identifier dimension, BlockPos start, BlockPos 
 	public boolean visible(Identifier world, Vec3 observer, long now) {
 		if (!dimension.equals(world) || now < started || now >= expires) return false;
 		double range = 96 + width * 0.5;
-		return via.distToCenterSqr(observer) <= range * range;
+		return distanceToSqr(observer) <= range * range;
+	}
+
+	public double distanceToSqr(Vec3 observer) {
+		var bend = Vec3.atCenterOf(via);
+		double first = HordeSamplingUtil.segmentDistanceSqr(observer, Vec3.atCenterOf(start), bend);
+		return via.equals(end) ? first : Math.min(first, HordeSamplingUtil.segmentDistanceSqr(observer, bend, Vec3.atCenterOf(end)));
 	}
 
 	public int columns() { return Math.max(1, (int) (width / 1.8)); }
