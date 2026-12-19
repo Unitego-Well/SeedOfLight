@@ -9,9 +9,12 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+
+import org.unitego.seedoflight.api.virtue.Virtues;
 
 import java.util.List;
 
@@ -50,6 +53,9 @@ public final class CombatAttributes {
 	public static void init(IEventBus bus) {
 		REGISTER.register(bus);
 		ResourceBreaks.init();
+		NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
+			if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity living) Virtues.refresh(living);
+		});
 		NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, (LivingIncomingDamageEvent event) -> {
 			double multiplier = event.getEntity().getAttributeValue(DAMAGE_TAKEN);
 			if (event.getSource().getEntity() instanceof LivingEntity actor && actor != event.getEntity()) {
