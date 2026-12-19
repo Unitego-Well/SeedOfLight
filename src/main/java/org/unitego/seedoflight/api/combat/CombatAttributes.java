@@ -84,6 +84,7 @@ public final class CombatAttributes {
 		NeoForge.EVENT_BUS.addListener(CombatAttributes::copyVirtues);
 		NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
 			if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity living) {
+				CombatAttachments.DangerState.join(living, event.loadedFromDisk());
 				ResourceRecovery.join(living, event.loadedFromDisk());
 				Virtues.refresh(living);
 			}

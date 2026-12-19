@@ -14,6 +14,7 @@ import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import org.unitego.seedoflight.api.combat.DangerRating.Grade;
 import org.unitego.seedoflight.api.combat.ResourceDamageEvent.Resource;
 import org.unitego.seedoflight.api.control.EntityGrabState;
 import org.unitego.seedoflight.api.control.EntityGrabUtil;
@@ -24,6 +25,9 @@ import java.util.Optional;
 public final class CombatAttachments {
 	private static final DeferredRegister<AttachmentType<?>> TYPES =
 			DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, "lobecorp");
+	static final DeferredHolder<AttachmentType<?>, AttachmentType<DangerState>> DANGER_LEVEL = TYPES.register(
+			"danger_level", () -> AttachmentType.builder(() -> DangerState.UNINITIALIZED)
+					.serialize(DangerState.CODEC.fieldOf("state")).sync(DangerState.STREAM_CODEC).build());
 	public static final DeferredHolder<AttachmentType<?>, AttachmentType<Balances>> RESOURCES = TYPES.register(
 			"lc_resources", () -> AttachmentType.builder(Balances::full).serialize(Balances.CODEC.fieldOf("resources"))
 					.sync(Balances.STREAM_CODEC).build());
@@ -55,6 +59,27 @@ public final class CombatAttachments {
 		TYPES.register(bus);
 		EntityGrabUtil.init();
 		EntitySkillCooldownClock.init();
+	}
+
+	/// 旧档中已初始化但没有 level 表示显式清空，再次入场时保留空值。
+	record DangerState(boolean initialized, Optional<Grade> level) {
+		private static final DangerState UNINITIALIZED = new DangerState(false, Optional.empty());
+		static final Codec<DangerState> CODEC = RecordCodecBuilder.create(fields -> fields.group(
+				Codec.BOOL.fieldOf("initialized").forGetter(DangerState::initialized),
+				Grade.CODEC.optionalFieldOf("level").forGetter(DangerState::level)
+		).apply(fields, DangerState::new));
+		static final StreamCodec<ByteBuf, DangerState> STREAM_CODEC = StreamCodec.composite(
+				ByteBufCodecs.BOOL, DangerState::initialized,
+				ByteBufCodecs.optional(ByteBufCodecs.idMapper(Grade.BY_ID::get, Grade::ordinal)), DangerState::level,
+				DangerState::new);
+
+		static void join(LivingEntity entity, boolean loadedFromDisk) {
+			if (loadedFromDisk) return;
+			var level = DangerRating.get(entity.getType());
+			if (level.isEmpty()) return;
+			var existing = entity.getExistingDataOrNull(DANGER_LEVEL);
+			if (existing == null || !existing.initialized()) entity.setData(DANGER_LEVEL, new DangerState(true, level));
+		}
 	}
 
 	/// 独立版存档使用绝对值。未写入的通道随上限填满，只在追踪时传递已有值。
