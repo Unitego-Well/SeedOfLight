@@ -37,7 +37,8 @@ public final class CombatAttachments {
 			"resource_break", () -> AttachmentType.builder(() -> new CompoundTag()).serialize(CompoundTag.CODEC.fieldOf("state"))
 					.sync(ResourceBreaks.STREAM_CODEC).build());
 	public static final DeferredHolder<AttachmentType<?>, AttachmentType<CompoundTag>> SHIELDS = TYPES.register(
-			"lc_shields", () -> AttachmentType.builder(() -> new CompoundTag()).serialize(CompoundTag.CODEC.fieldOf("shields")).build());
+			"lc_shields", () -> AttachmentType.builder(() -> new CompoundTag()).serialize(CompoundTag.CODEC.fieldOf("shields"))
+					.sync(CombatShields.STREAM_CODEC).build());
 
 	public static final DeferredHolder<AttachmentType<?>, AttachmentType<EntityGrabState>> ENTITY_GRAB = TYPES.register(
 			"entity_grab", () -> AttachmentType.builder(EntityGrabState::new).sync(EntityGrabState.STREAM_CODEC).build());

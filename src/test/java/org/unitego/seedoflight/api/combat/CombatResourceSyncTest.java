@@ -58,6 +58,10 @@ class CombatResourceSyncTest {
 	}
 
 	private LivingEntity startTracking(AttachmentType<?> balances) {
+		return receive(Set.of(balances, CombatAttachments.BREAK.get()));
+	}
+
+	private LivingEntity receive(Set<AttachmentType<?>> expected) {
 		var observer = mock(ServerPlayer.class, withSettings().mockMaker(MockMakers.INLINE));
 		observer.connection = mock(ServerGamePacketListenerImpl.class, withSettings().mockMaker(MockMakers.INLINE));
 		when(observer.connection.hasChannel(SyncAttachmentsPayload.TYPE)).thenReturn(true);
@@ -69,12 +73,35 @@ class CombatResourceSyncTest {
 		});
 		assertEquals(1, packets.size());
 		var payload = packets.getFirst();
-		assertEquals(Set.of(balances, CombatAttachments.BREAK.get()), Set.copyOf(payload.types()));
+		assertEquals(expected, Set.copyOf(payload.types()));
 		var clientLevel = mock(Level.class, withSettings().mockMaker(MockMakers.INLINE));
 		when(clientLevel.isClientSide()).thenReturn(true);
 		var client = entity(clientLevel);
 		AttachmentSync.receiveSyncedDataAttachments(client, RegistryAccess.EMPTY, payload.types(), payload.syncPayload());
 		return client;
+	}
+
+	@Test void shieldsPublishOnlyPoolValuesAndRetainTheCapacityAfterAbsorption() {
+		var state = new CompoundTag();
+		state.putString("extension", "server");
+		CombatShields.write(state, Channel.EROSION, 18, 25);
+		CombatShields.write(state, Channel.SPIRIT, 4, 12);
+		state.getCompoundOrEmpty("spirit").putString("extension", "server");
+		target.setData(CombatAttachments.SHIELDS, state);
+		when(target.hasEffect(CombatShields.effect(Channel.EROSION))).thenReturn(true);
+		assertEquals(0, CombatShields.absorb(target, Channel.EROSION, 3));
+		var client = receive(Set.of(CombatAttachments.SHIELDS.get()));
+		when(client.hasEffect(CombatShields.effect(Channel.EROSION))).thenReturn(true);
+		assertEquals(15, CombatShields.remaining(client, Channel.EROSION));
+		assertEquals(25, CombatShields.capacity(client, Channel.EROSION));
+		assertEquals(0, CombatShields.capacity(client, Channel.SPIRIT));
+		when(client.hasEffect(CombatShields.effect(Channel.SPIRIT))).thenReturn(true);
+		assertEquals(4, CombatShields.remaining(client, Channel.SPIRIT));
+		assertEquals(12, CombatShields.capacity(client, Channel.SPIRIT));
+		var snapshot = client.getExistingDataOrNull(CombatAttachments.SHIELDS);
+		assertFalse(snapshot.contains("extension"));
+		assertFalse(snapshot.getCompoundOrEmpty("spirit").contains("extension"));
+		assertTrue(target.getData(CombatAttachments.SHIELDS).getCompoundOrEmpty("spirit").contains("extension"));
 	}
 
 	@Test void damageAndRecoveryUpdateOnlyChangedAttachmentsAndLateObserversReceiveCurrentState() {

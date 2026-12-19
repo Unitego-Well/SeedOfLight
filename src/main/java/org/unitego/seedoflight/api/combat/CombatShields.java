@@ -1,8 +1,10 @@
 package org.unitego.seedoflight.api.combat;
 
+import io.netty.buffer.ByteBuf;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
@@ -61,6 +63,24 @@ public final class CombatShields {
 	private static final DeferredHolder<MobEffect, MobEffect> SPIRIT = register(Channel.SPIRIT, 0xFFFFFF);
 	private static final DeferredHolder<MobEffect, MobEffect> EROSION = register(Channel.EROSION, 0xAA55AA);
 	private static final DeferredHolder<MobEffect, MobEffect> SOUL = register(Channel.THE_SOUL, 0x55FFFF);
+
+	// 与原 LcShieldState 保持相同的四池顺序，只同步余额和容量。
+	static final StreamCodec<ByteBuf, CompoundTag> STREAM_CODEC = new StreamCodec<>() {
+		@Override public void encode(ByteBuf buffer, CompoundTag state) {
+			for (var channel : CHANNELS) {
+				buffer.writeFloat(amount(state, channel));
+				buffer.writeFloat(maximum(state, channel));
+			}
+		}
+
+		@Override public CompoundTag decode(ByteBuf buffer) {
+			var state = new CompoundTag();
+			for (var channel : CHANNELS) {
+				write(state, channel, buffer.readFloat(), buffer.readFloat());
+			}
+			return state;
+		}
+	};
 
 	private CombatShields() {}
 
@@ -169,17 +189,27 @@ public final class CombatShields {
 		}
 	}
 
+	private static float maximum(CompoundTag data, Channel channel) {
+		float maximum = data.getCompoundOrEmpty(key(channel)).getFloatOr("maximum", 0);
+		return Float.isFinite(maximum) && maximum > 0 ? maximum : 0;
+	}
+
 	static float amount(CompoundTag data, Channel channel) {
-		var pool = data.getCompoundOrEmpty(key(channel));
-		float maximum = pool.getFloatOr("maximum", 0);
-		float value = pool.getFloatOr("amount", 0);
-		return maximum > 0 && Float.isFinite(maximum) && Float.isFinite(value) ? Math.clamp(value, 0, maximum) : 0;
+		float value = data.getCompoundOrEmpty(key(channel)).getFloatOr("amount", 0);
+		return Float.isFinite(value) ? Math.clamp(value, 0, maximum(data, channel)) : 0;
 	}
 
 	public static float remaining(LivingEntity target, Channel channel) {
 		if (!SeedOfLight.STANDALONE) return 0;
 		var data = target.getExistingDataOrNull(CombatAttachments.SHIELDS);
 		return data != null && target.hasEffect(effect(channel)) ? amount(data, channel) : 0;
+	}
+
+	/// 授予时记录的容量，客户端无需读取服务端的每级护盾配置。
+	public static float capacity(LivingEntity target, Channel channel) {
+		if (!SeedOfLight.STANDALONE || !target.hasEffect(effect(channel))) return 0;
+		var data = target.getExistingDataOrNull(CombatAttachments.SHIELDS);
+		return data == null ? 0 : maximum(data, channel);
 	}
 
 	static float absorb(LivingEntity target, Channel channel, float damage) {
