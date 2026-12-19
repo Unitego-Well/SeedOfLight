@@ -2,6 +2,7 @@ package org.unitego.seedoflight.api.combat;
 
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
@@ -99,6 +100,10 @@ public final class Remains extends LivingEntity implements IEntityWithComplexSpa
 
 	@Override public void knockback(double strength, double horizontal, double depth) {}
 	@Override protected double getDefaultGravity() { return 0.04; }
+
+	public boolean represents(EntityType<?> type) {
+		return BuiltInRegistries.ENTITY_TYPE.getKey(type).toString().equals(owner.getStringOr("id", ""));
+	}
 
 	public CompoundTag snapshot() { return owner.copy(); }
 	public @Nullable Mob visual() { return visual; }
