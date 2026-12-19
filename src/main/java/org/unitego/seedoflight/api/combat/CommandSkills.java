@@ -21,7 +21,7 @@ public interface CommandSkills {
 	boolean commandSkill(Identifier id, Mob target);
 
 	static List<Offer> available(Mob unit) {
-		if (!(unit instanceof CommandSkills provider)) return List.of();
+		if (!(unit instanceof CommandSkills provider) || ResourceBreaks.preventsCombat(unit)) return List.of();
 		return validate(provider.commandSkills());
 	}
 

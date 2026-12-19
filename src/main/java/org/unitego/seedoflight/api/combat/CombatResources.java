@@ -70,7 +70,7 @@ public final class CombatResources {
 		return limit > 0 ? balance(target, resource, limit) : 0;
 	}
 
-	private static float maximum(LivingEntity target, Resource resource) {
+	static float maximum(LivingEntity target, Resource resource) {
 		var attribute = resource == Resource.SPIRIT ? CombatAttributes.MAX_RATIONALITY : CombatAttributes.MAX_SOUL;
 		return target.getAttribute(attribute) == null ? 0 : (float) target.getAttributeValue(attribute);
 	}
@@ -120,17 +120,7 @@ public final class CombatResources {
 		if (balances == null) data.putFloat(key, remaining);
 		else target.setData(CombatAttachments.RESOURCES, balances.with(resource, remaining, limit));
 		data.putLong(key + "_tick", target.level().getGameTime());
-		if (SeedOfLight.STANDALONE && limit > 0) {
-			var state = target.getExistingDataOrNull(CombatAttachments.BREAK);
-			String field = spirit ? "panic_broken" : "soul_broken";
-			boolean previous = state != null && state.getBooleanOr(field, false);
-			boolean broken = broken(resource, previous, remaining, limit);
-			if (previous != broken) {
-				var next = state == null ? new CompoundTag() : state.copy();
-				next.putBoolean(field, broken);
-				target.setData(CombatAttachments.BREAK, next);
-			}
-		}
+		if (SeedOfLight.STANDALONE) ResourceBreaks.refresh(target);
 		return Math.max(0, -balance);
 	}
 }

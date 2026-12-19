@@ -2,8 +2,10 @@ package org.unitego.seedoflight.api.combat;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
@@ -47,8 +49,16 @@ public final class CombatAttributes {
 
 	public static void init(IEventBus bus) {
 		REGISTER.register(bus);
-		NeoForge.EVENT_BUS.addListener((LivingIncomingDamageEvent event) -> {
+		ResourceBreaks.init();
+		NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, (LivingIncomingDamageEvent event) -> {
 			double multiplier = event.getEntity().getAttributeValue(DAMAGE_TAKEN);
+			if (event.getSource().getEntity() instanceof LivingEntity actor && actor != event.getEntity()) {
+				if (ResourceBreaks.preventsCombat(actor)) {
+					event.setCanceled(true);
+					return;
+				}
+				multiplier *= ResourceBreaks.outgoing(actor);
+			}
 			if (multiplier != 1) event.setAmount((float) Math.min(Float.MAX_VALUE, event.getAmount() * multiplier));
 		});
 		bus.addListener((EntityAttributeModificationEvent event) -> {

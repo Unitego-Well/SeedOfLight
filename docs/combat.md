@@ -27,6 +27,8 @@
 
 世界配置 `seed_of_light-server.toml` 的 `combat.shields` 支持 `enable_multi_shield`、`enable_shield_damage_immunity` 与 `shield_additional_value_per_level`，默认分别为关闭、关闭和 10。开启破盾保护时，对应盾池耗尽后免除该段溢出。
 
+独立版沿用 `resource_break` 内的类型和耗尽标记，缺少类型时按首领、怪物和其他生物补齐。失神在恐慌期间限制攻击和技能，萎缩降低输出，躁动增加输出与承伤。业务在施放和命中前用 `ResourceBreaks.preventsCombat` 检查。终幕和残响分别按已损失灵魂占比的 10% 和 50% 削减生命上限，耗尽时增加承伤。首领耗尽后等待 30 秒，普通生物等待 60 秒。灵魂回满时解除耗尽，恢复生命上限时保留现有生命值。
+
 ## 虚拟对象与遗骸
 
 每刻按创建顺序更新，父节点先于子节点。回调中添加的节点下一刻才首次执行，挂载点跟随父节点当刻的位姿。父节点在最后一刻结束时先清理子树，子节点不再执行。
