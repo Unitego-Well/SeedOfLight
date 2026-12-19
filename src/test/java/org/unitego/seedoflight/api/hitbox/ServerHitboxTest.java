@@ -111,6 +111,34 @@ class ServerHitboxTest {
 		}
 	}
 
+	@Test void sourceRemovalDuringCandidateRecheckStopsTheCurrentContact() {
+		var near = mob(Vec3.ZERO);
+		var far = mob(new Vec3(1, 0, 0));
+		candidates.addAll(List.of(far, near));
+		var hits = new ArrayList<LivingEntity>();
+		try (var box = new ServerHitbox(level, source, target -> {
+			if (target == far && hits.contains(near)) when(source.isRemoved()).thenReturn(true);
+			return true;
+		})) {
+			box.sweep(AREA, (target, _) -> hits.add(target));
+			assertEquals(List.of(near), hits);
+			assertFalse(box.active());
+		}
+	}
+
+	@Test void leavingDuringTheLastFailedEffectCannotResumeTheWindowOnReturn() {
+		candidates.add(mob(Vec3.ZERO));
+		var other = mock(ServerLevel.class, withSettings().mockMaker(MockMakers.INLINE));
+		try (var box = new ServerHitbox(level, source, _ -> true)) {
+			box.sweep(AREA, (_, _) -> {
+				when(source.level()).thenReturn(other);
+				return false;
+			});
+			when(source.level()).thenReturn(level);
+			assertFalse(box.active());
+		}
+	}
+
 	@Test void closingDuringAnEffectOrChangingWorldEndsTheWindowPermanently() {
 		var near = mob(Vec3.ZERO);
 		var far = mob(new Vec3(1, 0, 0));

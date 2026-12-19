@@ -45,20 +45,25 @@ public final class ServerHitbox implements AutoCloseable {
 		var sweep = HitboxSweep.prepare(previous, current, List.of(current), true);
 		previous = current;
 		var candidates = new ArrayList<>(level.getEntitiesOfClass(LivingEntity.class, sweep.bounds(), this::accepts));
+		if (!active()) return;
 		candidates.sort(Comparator.comparingDouble(target -> target.getBoundingBox().getCenter()
 				.distanceToSqr(current.position())));
 		for (var target : candidates) {
+			// 过滤和效果回调都可能中断技能，失败也要立即释放失效的窗口。
+			boolean accepted = accepts(target);
 			if (!active()) return;
-			if (!accepts(target)) continue;
+			if (!accepted) continue;
 			var point = sweep.contact(target.getBoundingBox());
 			if (point == null || !visible(target)) continue;
 			var id = target.getUUID();
-			if (effect.test(target, point) && active()) hits.add(id);
+			boolean applied = effect.test(target, point);
+			if (!active()) return;
+			if (applied) hits.add(id);
 		}
 	}
 
 	private boolean accepts(LivingEntity target) {
-		return target != source && target.level() == level && !target.isRemoved() && target.isAlive()
+		return !closed && target != source && target.level() == level && !target.isRemoved() && target.isAlive()
 				&& !target.isSpectator() && !hits.contains(target.getUUID()) && filter.test(target);
 	}
 
