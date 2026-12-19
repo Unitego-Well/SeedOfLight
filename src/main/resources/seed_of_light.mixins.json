@@ -2,8 +2,22 @@
   "required": true,
   "minVersion": "0.8.7",
   "package": "org.unitego.seedoflight.mixin",
+  "plugin": "org.unitego.seedoflight.launch.PitMixinPlugin",
   "compatibilityLevel": "JAVA_25",
   "mixins": ["EntityGrabMixin", "StunnedMobMixin"],
-  "client": ["PlayerModelMixin", "ItemInHandLayerMixin", "SubWindowPositionMixin"],
+  "client": [
+    "PlayerModelMixin",
+    "ItemInHandLayerMixin",
+    "SubWindowPositionMixin",
+    "pit.PitVanillaShaderMixin",
+    "pit.PitVanillaDrawMixin",
+    "pit.PitEntityDispatcherMixin",
+    "pit.PitModelFeatureMixin",
+    "pit.PitModelCubeMixin",
+    "pit.PitSodiumShaderMixin",
+    "pit.PitSodiumProgramMixin",
+    "pit.PitGeoRendererMixin",
+    "pit.PitGeoCubeMixin"
+  ],
   "injectors": { "defaultRequire": 1 }
 }
