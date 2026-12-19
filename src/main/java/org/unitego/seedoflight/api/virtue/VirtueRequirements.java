@@ -4,14 +4,17 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.NeoForgeMod;
 import org.unitego.seedoflight.api.combat.CombatAttributes;
+import org.unitego.seedoflight.api.combat.EquipmentComponents;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,8 +37,9 @@ public record VirtueRequirements(List<Rule> rules) {
 		return new Builder();
 	}
 
-	public static VirtueRequirements none() {
-		return NONE;
+	public VirtueRequirements forStack(ItemStack stack) {
+		var data = stack.get(EquipmentComponents.REQUIREMENTS.get());
+		return data == null ? this : CODEC.parse(NbtOps.INSTANCE, data.copyTag()).result().orElse(this);
 	}
 
 	/// 仅迁移旧注册：零省略，1～6 转为最低评级，大于 6 转为最低原值。
