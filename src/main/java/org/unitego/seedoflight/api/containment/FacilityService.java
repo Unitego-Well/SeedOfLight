@@ -59,6 +59,7 @@ public interface FacilityService {
 	}
 
 	UUID create(ServerPlayer supervisor);
+	default double deathAttributePenalty() { return 0; }
 	boolean beginShift(ServerPlayer supervisor, UUID facility, long target);
 	boolean settleShift(ServerPlayer supervisor, UUID facility);
 	boolean terminateShift(ServerPlayer supervisor, UUID facility, long balancePenalty);

@@ -1,6 +1,7 @@
 package org.unitego.seedoflight.api.combat;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -11,9 +12,11 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
-
+import org.unitego.seedoflight.api.containment.FacilityService;
+import org.unitego.seedoflight.api.virtue.VirtueType;
 import org.unitego.seedoflight.api.virtue.Virtues;
 
 import java.util.List;
@@ -57,10 +60,28 @@ public final class CombatAttributes {
 		});
 	}
 
+	private static void copyVirtues(PlayerEvent.Clone event) {
+		if (!(event.getEntity() instanceof ServerPlayer player)) return;
+		double penalty = event.isWasDeath() ? FacilityService.find(player.level().getServer())
+				.map(FacilityService::deathAttributePenalty).orElse(0.0) : 0;
+		for (var type : VirtueType.values()) {
+			var previous = event.getOriginal().getAttribute(type.attribute());
+			var next = player.getAttribute(type.attribute());
+			if (previous == null || next == null) continue;
+			double base = previous.getBaseValue();
+			next.setBaseValue(penalty > 0 ? base - base * penalty : base);
+			for (var modifier : previous.getPermanentModifiers()) {
+				next.addOrReplacePermanentModifier(modifier);
+			}
+		}
+		Virtues.refresh(player);
+	}
+
 	public static void init(IEventBus bus) {
 		REGISTER.register(bus);
 		ResourceBreaks.init();
 		ResourceRecovery.init();
+		NeoForge.EVENT_BUS.addListener(CombatAttributes::copyVirtues);
 		NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
 			if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity living) {
 				ResourceRecovery.join(living, event.loadedFromDisk());
