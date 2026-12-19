@@ -21,7 +21,7 @@
 
 ## 资源与护盾
 
-`CombatResources.balance(entity, resource)` 返回当前有符号余额，保留负理智。`fraction` 用于只接受非负值的比例显示。两者均不发起结算。正系数先乘后扣固定防御，零系数免疫，负系数跳过固定防御并恢复对应生命或资源。缺少上限属性时，精神按 0.5 倍、正灵魂按 1.5 倍折为生命伤害。上限为零的已有属性仍走资源路径。
+`CombatResources.balance(entity, resource)` 返回当前有符号余额，保留负理智。`fraction` 用于只接受非负值的比例显示。两者均不发起结算。`ResourceDamageEvent` 调整本次请求，`ResourceDamageEvent.Loss` 在余额写入后报告实际损失，恢复不会触发损失回调。正系数先乘后扣固定防御，零系数免疫，负系数跳过固定防御并恢复对应生命或资源。缺少上限属性时，精神按 0.5 倍、正灵魂按 1.5 倍折为生命伤害。上限为零的已有属性仍走资源路径。
 
 安装 Jade 后，独立模式沿用 `lobecorp:entity_information` 提示，展示四色属性、理智和灵魂。实体可实现 `DangerRating.dangerRating()` 提供 1–5 的危险等级，0 表示未知。掉落物读取旧 `danger_level` 组件。Jade 为可选适配，业务模组无需依赖它。
 

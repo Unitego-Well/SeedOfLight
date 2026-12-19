@@ -7,6 +7,24 @@ import java.util.Objects;
 
 public final class ResourceDamageEvent extends Event {
 	public enum Resource { SPIRIT, SOUL }
+
+	/// Posted once after a positive loss is committed, before any refund. Never posted for recovery.
+	public static final class Loss extends Event {
+		private final LivingEntity target;
+		private final Resource resource;
+		private final float amount;
+
+		Loss(LivingEntity target, Resource resource, float amount) {
+			this.target = target;
+			this.resource = resource;
+			this.amount = amount;
+		}
+
+		public LivingEntity target() { return target; }
+		public Resource resource() { return resource; }
+		public float amount() { return amount; }
+	}
+
 	private final LivingEntity target;
 	private final Resource resource;
 	private final float current;

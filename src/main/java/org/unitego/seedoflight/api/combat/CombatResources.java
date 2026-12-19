@@ -121,6 +121,10 @@ public final class CombatResources {
 		else target.setData(CombatAttachments.RESOURCES, balances.with(resource, remaining, limit));
 		data.putLong(key + "_tick", target.level().getGameTime());
 		if (SeedOfLight.STANDALONE) ResourceBreaks.refresh(target);
+		if (cost > 0 && remaining < current) {
+			float lost = (float) Math.min(Float.MAX_VALUE, (double) current - remaining);
+			NeoForge.EVENT_BUS.post(new ResourceDamageEvent.Loss(target, resource, lost));
+		}
 		return Math.max(0, -balance);
 	}
 }
