@@ -1,6 +1,7 @@
 package org.unitego.seedoflight;
 
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import org.unitego.seedoflight.api.combat.CombatAttributes;
@@ -15,10 +16,10 @@ public final class SeedOfLight {
 	public static final String ID = "seed_of_light";
 	public static final boolean STANDALONE = !ModList.get().isLoaded("lobecorp");
 
-	public SeedOfLight(IEventBus bus) {
+	public SeedOfLight(IEventBus bus, ModContainer container) {
 		if (STANDALONE) {
 			CombatAttributes.init(bus);
-			CombatShields.init(bus);
+			CombatShields.init(bus, container);
 			CombatAttachments.init(bus);
 			Remains.init(bus);
 			VirtualSpace.init(bus);

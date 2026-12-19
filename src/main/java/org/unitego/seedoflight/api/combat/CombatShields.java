@@ -3,19 +3,42 @@ package org.unitego.seedoflight.api.combat;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.unitego.seedoflight.SeedOfLight;
 import org.unitego.seedoflight.api.containment.WorkRisk.Channel;
 
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
+
 public final class CombatShields {
+	private static final ModConfigSpec.Builder RULES = new ModConfigSpec.Builder().push("combat").push("shields");
+	private static final ModConfigSpec.BooleanValue MULTIPLE = RULES.define("enable_multi_shield", false);
+	private static final ModConfigSpec.BooleanValue IMMUNITY = RULES.define("enable_shield_damage_immunity", false);
+	private static final ModConfigSpec.DoubleValue PER_LEVEL = RULES.defineInRange("shield_additional_value_per_level", 10D, 0D, 1000D);
+	private static final ModConfigSpec CONFIG = RULES.pop(2).build();
+	// A cancelled incoming event may never reach Pre. Its container must not be kept alive.
+	private static final Set<DamageContainer> RESOLVED = Collections.synchronizedSet(
+			Collections.newSetFromMap(new WeakHashMap<>()));
+	private static final ScopedValue<Hit> CURRENT = ScopedValue.newInstance();
+	private record Hit(LivingEntity target, DamageSource source) {}
+
 	private static final DeferredRegister<MobEffect> EFFECTS = DeferredRegister.create(BuiltInRegistries.MOB_EFFECT, "lobecorp");
 	private static final Channel[] CHANNELS = Channel.values();
 	private static final DeferredHolder<MobEffect, MobEffect> PHYSICS = register(Channel.PHYSICS, 0xFF5555);
@@ -42,7 +65,9 @@ public final class CombatShields {
 		};
 	}
 
-	public static void init(IEventBus bus) {
+	public static void init(IEventBus bus, ModContainer container) {
+		container.registerConfig(ModConfig.Type.SERVER, CONFIG);
+		NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, CombatShields::beforeDamage);
 		EFFECTS.register(bus);
 		NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, CombatShields::added);
 		NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (MobEffectEvent.Remove event) -> {
@@ -54,6 +79,33 @@ public final class CombatShields {
 		});
 	}
 
+	/// Apply the health remainder of a call to CombatResources.resolve without a second shield pass.
+	public static boolean hurtResolved(ServerLevel level, LivingEntity target, DamageSource source, float amount) {
+		if (amount <= 0 || !Float.isFinite(amount)) return false;
+		return ScopedValue.where(CURRENT, new Hit(target, source)).call(() -> target.hurtServer(level, source, amount));
+	}
+
+	/// For melee attacks already inside NeoForge's damage pipeline.
+	public static void setResolved(LivingIncomingDamageEvent event, float amount) {
+		event.setAmount(amount);
+		RESOLVED.add(event.getContainer());
+	}
+
+	private static void beforeDamage(LivingDamageEvent.Pre event) {
+		var target = event.getEntity();
+		if (target.level().isClientSide() || !target.hasData(CombatAttachments.SHIELDS)) return;
+		if (RESOLVED.remove(event.getContainer())) return;
+		var hit = CURRENT.isBound() ? CURRENT.get() : null;
+		if (hit != null && hit.target == target && hit.source == event.getSource()) return;
+		float damage = event.getNewDamage();
+		if (!(damage > 0)) return;
+		for (var channel : CHANNELS) {
+			damage = absorb(target, channel, damage);
+			if (damage <= 0) break;
+		}
+		event.setNewDamage(damage);
+	}
+
 	private static void added(MobEffectEvent.Added event) {
 		var target = event.getEntity();
 		if (target.level().isClientSide()) return;
@@ -62,8 +114,10 @@ public final class CombatShields {
 		if (old != null && old.getAmplifier() > incoming.getAmplifier()) return;
 		for (var channel : CHANNELS) {
 			if (!incoming.getEffect().equals(effect(channel))) continue;
-			for (var other : CHANNELS) if (other != channel) target.removeEffect(effect(other));
-			float capacity = (incoming.getAmplifier() + 1F) * 10F;
+			if (!CONFIG.isLoaded() || !MULTIPLE.get()) {
+				for (var other : CHANNELS) if (other != channel) target.removeEffect(effect(other));
+			}
+			float capacity = (float) ((incoming.getAmplifier() + 1D) * (CONFIG.isLoaded() ? PER_LEVEL.get() : 10D));
 			var data = target.getData(CombatAttachments.SHIELDS).copy();
 			write(data, channel, capacity, capacity);
 			target.setData(CombatAttachments.SHIELDS, data);
@@ -116,7 +170,10 @@ public final class CombatShields {
 		float left = available - absorbed;
 		write(data, channel, left, data.getCompoundOrEmpty(key(channel)).getFloatOr("maximum", 0));
 		target.setData(CombatAttachments.SHIELDS, data);
-		if (left == 0) target.removeEffect(effect(channel));
+		if (left == 0) {
+			target.removeEffect(effect(channel));
+			if (CONFIG.isLoaded() && IMMUNITY.get()) return 0;
+		}
 		return damage - absorbed;
 	}
 }
