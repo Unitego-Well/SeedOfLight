@@ -14,6 +14,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
+import org.joml.Matrix4fc;
+import org.jspecify.annotations.Nullable;
 import org.unitego.seedoflight.launch.PitMixinPlugin;
 
 import java.util.ArrayList;
@@ -32,7 +34,7 @@ public final class PitRendering {
 	private PitRendering() {}
 
 	public static boolean enabled() {
-		return PitMixinPlugin.enabled(ModList.get()::isLoaded);
+		return PitMixinPlugin.enabled(ModList.get()::isLoaded) && PitIris.available();
 	}
 
 	public static void block(ClientLevel level, BlockPos pos, Vec3 origin, Vec3 axis, double radius, long expiresAt, int color) {
@@ -86,7 +88,8 @@ public final class PitRendering {
 
 	public static void extractEntity(Entity entity, EntityRenderState state) {
 		var holes = ENTITIES.isEmpty() ? null : ENTITIES.get(entity.getId());
-		if (state instanceof LivingEntityRenderState living && holes != null && !state.isInvisible) {
+		if (state instanceof LivingEntityRenderState living && holes != null && !state.isInvisible
+				&& PitIris.pass() != PitIris.Pass.UNAVAILABLE) {
 			state.setRenderData(ENTITY_BORES, new EntityBores(List.copyOf(holes), living.bodyRot * Mth.DEG_TO_RAD,
 					entity.level().getGameTime() + state.partialTick));
 		} else if (state.getRenderData(ENTITY_BORES) != null) {
@@ -102,7 +105,7 @@ public final class PitRendering {
 	}
 
 	public static void extract(ExtractLevelRenderStateEvent event) {
-		if (BLOCKS.isEmpty()) {
+		if (BLOCKS.isEmpty() || !PitIris.supportsTerrainMask()) {
 			PitTerrainMask.clearFrame();
 			blockFrames = List.of();
 		} else {
@@ -162,11 +165,17 @@ public final class PitRendering {
 	}
 
 	public static void render() {
+		render(null);
+	}
+
+	public static void render(@Nullable Matrix4fc view) {
 		var blocks = PitTerrainMask.drewMaskedTerrain() ? blockFrames : List.<BlockFrame>of();
 		if (blocks.isEmpty() && entityFrames.isEmpty()) {
 			return;
 		}
-		WorldEffectGeometry.draw(output -> {
+		var pass = PitIris.pass();
+		if (!pass.drawsAt(view != null)) return;
+		WorldEffectGeometry.draw(view, pass == PitIris.Pass.IRIS_REVERSE, output -> {
 			for (var frame : blocks) {
 				drawWalls(output, frame.walls, frame.relative);
 			}

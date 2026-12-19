@@ -1,5 +1,7 @@
 package org.unitego.seedoflight.api.client.pit;
 
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 public final class PitTerrainShaders {
@@ -52,6 +54,39 @@ public final class PitTerrainShaders {
 			""";
 
 	private PitTerrainShaders() {}
+
+	public static <S extends Enum<S>> Map<S, String> iris(Map<S, String> shaders) {
+		S vertexStage = null;
+		S fragmentStage = null;
+		for (var entry : shaders.entrySet()) {
+			switch (entry.getKey().name()) {
+				case "VERTEX" -> vertexStage = entry.getKey();
+				case "FRAGMENT" -> fragmentStage = entry.getKey();
+				default -> {
+					// Iris 保留空阶段。只有实际参与链接的中间阶段会截断顶点到片元的传值。
+					if (entry.getValue() != null) return shaders;
+				}
+			}
+		}
+		if (vertexStage == null || fragmentStage == null) return shaders;
+		var vertex = shaders.get(vertexStage);
+		var fragment = shaders.get(fragmentStage);
+		if (!supports(vertex) || !supports(fragment) || !vertex.contains("u_RegionOffset")
+				|| !vertex.contains("_get_draw_translation")) return shaders;
+
+		String position;
+		if (vertex.contains("getVertexPosition(")) {
+			position = "getVertexPosition().xyz";
+		} else if (vertex.contains("_vert_position") && vertex.contains("_draw_id")) {
+			position = "_vert_position + u_RegionOffset + _get_draw_translation(_draw_id)";
+		} else {
+			return shaders;
+		}
+		var patched = new EnumMap<>(shaders);
+		patched.put(vertexStage, vertex(vertex, position));
+		patched.put(fragmentStage, fragment(fragment));
+		return patched;
+	}
 
 	public static String vertex(String source, String position) {
 		return wrap(source, "\nout vec3 lobecorpPitPosition;\nvoid main() {\n    lobecorpOriginalMain();\n    lobecorpPitPosition = "

@@ -87,7 +87,7 @@ public final class PitTerrainMask {
 		GL30C.glBindBufferBase(GL31C.GL_UNIFORM_BUFFER, binding, buffer);
 		GL15C.glBindBuffer(GL31C.GL_UNIFORM_BUFFER, previous);
 		uploaded = current;
-		if (!current.cells.isEmpty()) {
+		if (colorPass != current && !current.cells.isEmpty() && PitIris.pass().color()) {
 			colorPass = current;
 		}
 	}

@@ -40,6 +40,7 @@ public final class PitEvents {
 	private static void register() {
 		NeoForge.EVENT_BUS.addListener((ExtractLevelRenderStateEvent event) -> PitRendering.extract(event));
 		NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent.AfterTranslucentFeatures event) -> PitRendering.render());
+		NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent.AfterLevel event) -> PitRendering.render(event.getModelViewMatrix()));
 		NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> {
 			var game = Minecraft.getInstance();
 			if (game.level != null && !game.isPaused()) PitRendering.tick(game.level);

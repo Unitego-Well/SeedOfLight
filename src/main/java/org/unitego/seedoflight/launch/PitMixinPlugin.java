@@ -12,9 +12,9 @@ import java.util.function.Predicate;
 public final class PitMixinPlugin implements IMixinConfigPlugin {
 	private static final String PACKAGE = "org.unitego.seedoflight.mixin.pit.";
 
-	// Iris 需要配套的地形程序和反向深度处理，缺少该后端时整条穿孔路径回退。
 	public static boolean enabled(Predicate<String> loaded) {
-		return loaded.test("ego_equipment") && !loaded.test("lobecorp") && !loaded.test("iris");
+		return loaded.test("ego_equipment") && !loaded.test("lobecorp")
+				&& (!loaded.test("iris") || loaded.test("sodium"));
 	}
 
 	@Override
@@ -26,6 +26,7 @@ public final class PitMixinPlugin implements IMixinConfigPlugin {
 
 	static boolean applies(String mixin, Predicate<String> loaded) {
 		if (!enabled(loaded)) return false;
+		if (mixin.startsWith(PACKAGE + "PitIris")) return loaded.test("iris");
 		if (mixin.startsWith(PACKAGE + "PitSodium")) return loaded.test("sodium");
 		if (mixin.startsWith(PACKAGE + "PitGeo")) return loaded.test("geckolib");
 		return true;
