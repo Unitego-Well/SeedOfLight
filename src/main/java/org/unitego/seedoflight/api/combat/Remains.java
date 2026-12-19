@@ -7,7 +7,11 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -15,6 +19,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -41,6 +46,7 @@ public final class Remains extends LivingEntity implements IEntityWithComplexSpa
 	private CompoundTag owner = new CompoundTag();
 	private long cleanupAt = -1;
 	private @Nullable Mob visual;
+	private @Nullable EntityDimensions dimensions;
 
 	public static void init(IEventBus bus) {
 		TYPES.register(bus);
@@ -62,8 +68,37 @@ public final class Remains extends LivingEntity implements IEntityWithComplexSpa
 		}
 		result.absSnapTo(source.getX(), source.getY(), source.getZ(), source.getYRot(), source.getXRot());
 		result.cleanupAt = level.getGameTime() + 2400;
+		result.resize(source);
+		var health = result.getAttribute(Attributes.MAX_HEALTH);
+		if (health != null) health.setBaseValue(source.getMaxHealth());
+		result.setHealth(result.getMaxHealth());
 		return result;
 	}
+
+	public void expireAt(long deadline) {
+		if (deadline < 0) throw new IllegalArgumentException("Negative cleanup deadline");
+		cleanupAt = cleanupAt < 0 ? deadline : Math.min(deadline, cleanupAt);
+	}
+
+	private void resize(Mob source) {
+		var standing = source.getDimensions(Pose.STANDING);
+		dimensions = EntityDimensions.fixed(standing.height(), standing.width() * 0.5F);
+		refreshDimensions();
+	}
+
+	@Override protected EntityDimensions getDefaultDimensions(Pose pose) {
+		return dimensions == null ? super.getDefaultDimensions(pose) : dimensions;
+	}
+
+	@Override public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
+		return source.is(DamageTypeTags.IS_PROJECTILE) || source.is(DamageTypes.DROWN) || source.is(DamageTypes.IN_WALL)
+				|| source.is(DamageTypes.MAGIC) || source.is(DamageTypes.INDIRECT_MAGIC) || source.is(DamageTypes.WITHER)
+				|| source.is(DamageTypes.WITHER_SKULL) || source.is(DamageTypes.HOT_FLOOR) || source.is(DamageTypes.CACTUS)
+				|| super.isInvulnerableTo(level, source);
+	}
+
+	@Override public void knockback(double strength, double horizontal, double depth) {}
+	@Override protected double getDefaultGravity() { return 0.04; }
 
 	public CompoundTag snapshot() { return owner.copy(); }
 	public @Nullable Mob visual() { return visual; }
@@ -78,6 +113,11 @@ public final class Remains extends LivingEntity implements IEntityWithComplexSpa
 		owner = input.read("OwnerEntity", CompoundTag.CODEC).orElseGet(CompoundTag::new);
 		cleanupAt = input.getLongOr("HordeCleanupAt", -1);
 		visual = null;
+		dimensions = null;
+		if (level() instanceof ServerLevel) {
+			var mob = loadVisual();
+			if (mob != null) resize(mob);
+		}
 	}
 
 	@Override
@@ -90,7 +130,17 @@ public final class Remains extends LivingEntity implements IEntityWithComplexSpa
 	@Override
 	public void tick() {
 		super.tick();
-		if (level() instanceof ServerLevel server && (tickCount >= 2400 || cleanupAt >= 0 && server.getGameTime() >= cleanupAt)) discard();
+		if (level() instanceof ServerLevel server && (tickCount >= 2400 || cleanupAt >= 0 && server.getGameTime() >= cleanupAt
+				|| tickCount % 20 == 0 && loadVisual() == null)) {
+			discard();
+			return;
+		}
+		if (isInWater() || isInLava()) {
+			var velocity = getDeltaMovement();
+			double damping = isInWater() ? 0.99 : 0.95;
+			double lift = !isInWater() || velocity.y < 0.06 ? 0.015 : 0;
+			setDeltaMovement(velocity.x * damping, Math.min(velocity.y + lift, 0.1), velocity.z * damping);
+		}
 	}
 
 	private @Nullable Mob loadVisual() {
@@ -135,5 +185,6 @@ public final class Remains extends LivingEntity implements IEntityWithComplexSpa
 			for (var slot : equipment.getSlots()) mob.setItemSlot(slot.getFirst(), slot.getSecond());
 		}
 		visual = mob;
+		resize(mob);
 	}
 }
