@@ -1,0 +1,36 @@
+package org.unitego.seedoflight.events.client;
+
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import org.unitego.seedoflight.SeedOfLight;
+import org.unitego.seedoflight.client.photon.PhotonEffects;
+
+@EventBusSubscriber(modid = SeedOfLight.ID, value = Dist.CLIENT)
+public final class WorldEffectEvents {
+	@SubscribeEvent
+	public static void registerReload(AddClientReloadListenersEvent event) {
+		if (SeedOfLight.STANDALONE) {
+			event.addListener(Identifier.fromNamespaceAndPath(SeedOfLight.ID, "world_effects"),
+					(ResourceManagerReloadListener) _ -> PhotonEffects.clear());
+		}
+	}
+
+	@SubscribeEvent
+	public static void tick(ClientTickEvent.Post event) {
+		PhotonEffects.tick();
+	}
+
+	@SubscribeEvent
+	public static void unload(LevelEvent.Unload event) {
+		if (event.getLevel() instanceof ClientLevel level) {
+			PhotonEffects.unload(level);
+		}
+	}
+}
