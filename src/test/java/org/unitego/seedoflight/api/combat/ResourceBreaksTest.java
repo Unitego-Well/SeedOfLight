@@ -1,6 +1,16 @@
 package org.unitego.seedoflight.api.combat;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import org.unitego.seedoflight.api.control.Stun;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -22,6 +32,40 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class ResourceBreaksTest {
+	@Test void thirdStunLevelInterruptsAnActionWithoutChangingTheSavedAiFlag() {
+		var actor = mock(net.minecraft.world.entity.Mob.class, withSettings().extraInterfaces(Stun.Interruptible.class));
+		when(actor.level()).thenReturn(level);
+		Stun.EFFECT.get().onEffectStarted(actor, 1);
+		verify((Stun.Interruptible) actor, never()).interruptForStun();
+		Stun.EFFECT.get().onEffectStarted(actor, 2);
+		verify((Stun.Interruptible) actor).interruptForStun();
+		verify(actor).stopUsingItem();
+		verify(actor, never()).setNoAi(anyBoolean());
+	}
+
+	@Test void thirdStunLevelStopsOrdinaryUseAndAllowsMiningAbort() {
+		var player = mock(ServerPlayer.class, withSettings().mockMaker(MockMakers.INLINE));
+		when(player.level()).thenReturn(level);
+		when(player.blockPosition()).thenReturn(BlockPos.ZERO);
+		when(player.getItemInHand(InteractionHand.MAIN_HAND)).thenReturn(ItemStack.EMPTY);
+		var second = new MobEffectInstance(Stun.EFFECT, 10, 1);
+		var third = new MobEffectInstance(Stun.EFFECT, 10, 2);
+		when(player.getEffect(Stun.EFFECT)).thenReturn(second);
+		assertFalse(NeoForge.EVENT_BUS.post(new LivingEntityUseItemEvent.Start(player, ItemStack.EMPTY, InteractionHand.MAIN_HAND, 20)).isCanceled());
+		when(player.getEffect(Stun.EFFECT)).thenReturn(third);
+		assertTrue(NeoForge.EVENT_BUS.post(new LivingEntityUseItemEvent.Start(player, ItemStack.EMPTY, InteractionHand.MAIN_HAND, 20)).isCanceled());
+		assertTrue(NeoForge.EVENT_BUS.post(new LivingEntityUseItemEvent.Tick(player, ItemStack.EMPTY, 15)).isCanceled());
+		verify(player).stopUsingItem();
+		assertTrue(NeoForge.EVENT_BUS.post(new LivingEntityUseItemEvent.Stop(player, ItemStack.EMPTY, 15)).isCanceled());
+		var click = NeoForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickItem(player, InteractionHand.MAIN_HAND));
+		assertTrue(click.isCanceled());
+		assertSame(InteractionResult.FAIL, click.getCancellationResult());
+		assertTrue(NeoForge.EVENT_BUS.post(new PlayerInteractEvent.LeftClickBlock(player, BlockPos.ZERO,
+				Direction.UP, PlayerInteractEvent.LeftClickBlock.Action.START)).isCanceled());
+		assertFalse(NeoForge.EVENT_BUS.post(new PlayerInteractEvent.LeftClickBlock(player, BlockPos.ZERO,
+				Direction.UP, PlayerInteractEvent.LeftClickBlock.Action.ABORT)).isCanceled());
+	}
+
 	private final LivingEntity target = mock(LivingEntity.class, withSettings().mockMaker(MockMakers.INLINE));
 	private final ServerLevel level = mock(ServerLevel.class, withSettings().mockMaker(MockMakers.INLINE));
 	private final CompoundTag data = new CompoundTag();

@@ -66,8 +66,7 @@ public final class ResourceBreaks {
 
 	public static boolean preventsCombat(LivingEntity entity) {
 		if (!SeedOfLight.STANDALONE) return false;
-		var stun = entity.getEffect(Stun.EFFECT);
-		if (stun != null && stun.getAmplifier() >= 2) return true;
+		if (Stun.preventsActions(entity)) return true;
 		var state = entity.getExistingDataOrNull(CombatAttachments.BREAK);
 		return state != null && state.getBooleanOr("panic_broken", false) && PANIC.equals(state.getStringOr("panic_type", ""));
 	}
