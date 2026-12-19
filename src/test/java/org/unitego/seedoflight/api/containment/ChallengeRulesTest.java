@@ -11,6 +11,31 @@ import org.unitego.seedoflight.api.containment.ChallengeRules.Mode;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ChallengeRulesTest {
+	@Test void settingThePresetExplicitlyOverridesOnlyTheSelectedRules() {
+		var facility = new FacilityRules.Configure();
+		assertSame(FacilityRules.DEFAULT, facility.rules());
+		assertFalse(facility.hasOverride());
+		facility.set(FacilityRules.DEFAULT);
+		assertTrue(facility.hasOverride());
+		assertFalse(new FacilityRules.Configure().hasOverride());
+		var challenges = new ChallengeRules.Configure();
+		assertFalse(challenges.hasOverride(Mode.ORDEAL));
+		challenges.set(Mode.ORDEAL, Mode.ORDEAL.defaults);
+		assertTrue(challenges.hasOverride(Mode.ORDEAL));
+		assertFalse(challenges.hasOverride(Mode.TRACE));
+		assertFalse(new ChallengeRules.Configure().hasOverride(Mode.ORDEAL));
+	}
+
+	@Test void serverConfigDoesNotRelaxJavaOrDataPackLimits() {
+		assertThrows(IllegalArgumentException.class, () -> new FacilityRules(8, 16, 30, 1, 19, 20, 200, 1200, 4));
+		assertThrows(IllegalArgumentException.class, () -> new FacilityRules(8, 16, 30, 1, 20, 19, 200, 1200, 4));
+		assertThrows(IllegalArgumentException.class, () -> new ChallengeRules(true, 20, 1, 1, 1, 20, 0, 0));
+		var invalid = JsonParser.parseString("""
+				{"enabled":true,"duration":20,"width":1,"quota":1,"meltdown_threshold":0}
+				""");
+		assertTrue(ChallengeRules.CODEC.parse(JsonOps.INSTANCE, invalid).error().isPresent());
+	}
+
 	@Test void entityLootTablesOverrideShardsWithoutChangingOtherDefaults() {
 		var table = ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse("example:entities/bonus"));
 		var facility = FacilityRules.CODEC.parse(JsonOps.INSTANCE,

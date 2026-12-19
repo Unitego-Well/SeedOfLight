@@ -68,8 +68,9 @@ public record FacilityRules(int hireEmeralds, int exchangeEmeralds, int extractE
 	}
 
 	public static final class Configure extends Event {
-		private FacilityRules rules = DEFAULT;
-		public FacilityRules rules() { return rules; }
-		public void set(FacilityRules rules) { this.rules = Objects.requireNonNull(rules); }
+		private FacilityRules override;
+		public FacilityRules rules() { return override != null ? override : DEFAULT; }
+		public boolean hasOverride() { return override != null; }
+		public void set(FacilityRules rules) { override = Objects.requireNonNull(rules); }
 	}
 }

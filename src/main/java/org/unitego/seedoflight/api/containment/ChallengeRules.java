@@ -63,6 +63,7 @@ public record ChallengeRules(boolean enabled, int duration, int width, int quota
 	public static final class Configure extends Event {
 		private final EnumMap<Mode, ChallengeRules> overrides = new EnumMap<>(Mode.class);
 		public ChallengeRules get(Mode mode) { return overrides.getOrDefault(mode, mode.defaults); }
+		public boolean hasOverride(Mode mode) { return overrides.containsKey(mode); }
 		public void set(Mode mode, ChallengeRules rules) { overrides.put(mode, Objects.requireNonNull(rules)); }
 	}
 }
