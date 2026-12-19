@@ -3,6 +3,8 @@ package org.unitego.seedoflight.api.combat;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import java.util.Map;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -29,6 +31,12 @@ public final class CombatAttachments {
 	public static final DeferredHolder<AttachmentType<?>, AttachmentType<EntityGrabState>> ENTITY_GRAB = TYPES.register(
 			"entity_grab", () -> AttachmentType.builder(EntityGrabState::new).sync(EntityGrabState.STREAM_CODEC).build());
 
+	public static final DeferredHolder<AttachmentType<?>, AttachmentType<Map<Identifier, Long>>> SKILL_COOLDOWNS = TYPES.register(
+			"entity_skill_cooldowns", () -> AttachmentType.builder(Map::<Identifier, Long>of)
+					.serialize(Codec.unboundedMap(Identifier.CODEC, Codec.LONG).fieldOf("cooldowns")).copyOnDeath().build());
+	static final DeferredHolder<AttachmentType<?>, AttachmentType<EntitySkillCooldownClock>> SKILL_CLOCK = TYPES.register(
+			"entity_skill_cooldown_clock", () -> AttachmentType.builder(EntitySkillCooldownClock::new).build());
+
 	private CombatAttachments() {}
 
 	private static DeferredHolder<AttachmentType<?>, AttachmentType<CompoundTag>> compound(String id, String field) {
@@ -39,6 +47,7 @@ public final class CombatAttachments {
 	public static void init(IEventBus bus) {
 		TYPES.register(bus);
 		EntityGrabUtil.init();
+		EntitySkillCooldownClock.init();
 	}
 
 	public record Balances(float rationality, float soul, float maxRationality, float maxSoul) {

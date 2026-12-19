@@ -9,6 +9,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import org.unitego.seedoflight.api.combat.CombatAttributes;
 
 public final class Stun {
 	private static final DeferredRegister<MobEffect> EFFECTS = DeferredRegister.create(BuiltInRegistries.MOB_EFFECT, "lobecorp");
@@ -17,7 +18,13 @@ public final class Stun {
 					.addAttributeModifier(Attributes.MOVEMENT_SPEED, Identifier.parse("lobecorp:effect.stun_movement_speed"),
 							Operation.ADD_MULTIPLIED_TOTAL, amplifier -> Math.max(-1, -0.5 * (amplifier + 1)))
 					.addAttributeModifier(Attributes.ATTACK_SPEED, Identifier.parse("lobecorp:effect.stun_attack_speed"),
-							Operation.ADD_MULTIPLIED_TOTAL, amplifier -> amplifier >= 2 ? -1 : -0.25 * (amplifier + 1)));
+							Operation.ADD_MULTIPLIED_TOTAL, Stun::speedModifier)
+					.addAttributeModifier(CombatAttributes.SKILL_COOLDOWN_SPEED, Identifier.parse("lobecorp:effect.stun_cooldown_speed"),
+							Operation.ADD_MULTIPLIED_TOTAL, Stun::speedModifier));
+
+	private static double speedModifier(int amplifier) {
+		return amplifier >= 2 ? -1 : -0.25 * (amplifier + 1);
+	}
 
 	private Stun() {}
 
