@@ -43,6 +43,7 @@
   "effect.lobecorp.physics_absorption_shield": "Physical Shield",
   "effect.lobecorp.soul_absorption_shield": "Soul Shield",
   "effect.lobecorp.spirit_absorption_shield": "Spirit Shield",
+  "effect.lobecorp.stun": "Stun",
   "entity.lobecorp.entity_corpse": "Entity Corpse",
   "entity.lobecorp.entity_corpse.display_name": "%s Corpse",
   "jade.lobecorp.erosion": " Erosion: %s",

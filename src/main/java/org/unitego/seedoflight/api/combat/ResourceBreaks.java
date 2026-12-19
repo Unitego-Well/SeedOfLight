@@ -22,6 +22,7 @@ import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.unitego.seedoflight.SeedOfLight;
 import org.unitego.seedoflight.api.combat.ResourceDamageEvent.Resource;
+import org.unitego.seedoflight.api.control.Stun;
 
 public final class ResourceBreaks {
 	private static final TagKey<EntityType<?>> BOSS = TagKey.create(Registries.ENTITY_TYPE, Identifier.parse("lobecorp:boss"));
@@ -65,6 +66,8 @@ public final class ResourceBreaks {
 
 	public static boolean preventsCombat(LivingEntity entity) {
 		if (!SeedOfLight.STANDALONE) return false;
+		var stun = entity.getEffect(Stun.EFFECT);
+		if (stun != null && stun.getAmplifier() >= 2) return true;
 		var state = entity.getExistingDataOrNull(CombatAttachments.BREAK);
 		return state != null && state.getBooleanOr("panic_broken", false) && PANIC.equals(state.getStringOr("panic_type", ""));
 	}

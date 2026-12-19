@@ -11,6 +11,8 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.unitego.seedoflight.api.combat.ResourceDamageEvent.Resource;
+import org.unitego.seedoflight.api.control.EntityGrabState;
+import org.unitego.seedoflight.api.control.EntityGrabUtil;
 
 public final class CombatAttachments {
 	private static final DeferredRegister<AttachmentType<?>> TYPES =
@@ -22,6 +24,9 @@ public final class CombatAttachments {
 	public static final DeferredHolder<AttachmentType<?>, AttachmentType<CompoundTag>> BREAK = compound("resource_break", "state");
 	public static final DeferredHolder<AttachmentType<?>, AttachmentType<CompoundTag>> SHIELDS = compound("lc_shields", "shields");
 
+	public static final DeferredHolder<AttachmentType<?>, AttachmentType<EntityGrabState>> ENTITY_GRAB = TYPES.register(
+			"entity_grab", () -> AttachmentType.builder(EntityGrabState::new).sync(EntityGrabState.STREAM_CODEC).build());
+
 	private CombatAttachments() {}
 
 	private static DeferredHolder<AttachmentType<?>, AttachmentType<CompoundTag>> compound(String id, String field) {
@@ -29,7 +34,10 @@ public final class CombatAttachments {
 				.serialize(CompoundTag.CODEC.fieldOf(field)).build());
 	}
 
-	public static void init(IEventBus bus) { TYPES.register(bus); }
+	public static void init(IEventBus bus) {
+		TYPES.register(bus);
+		EntityGrabUtil.init();
+	}
 
 	public record Balances(float rationality, float soul, float maxRationality, float maxSoul) {
 		static final Codec<Balances> CODEC = RecordCodecBuilder.create(fields -> fields.group(

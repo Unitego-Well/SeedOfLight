@@ -43,6 +43,7 @@
   "effect.lobecorp.physics_absorption_shield": "物理护盾",
   "effect.lobecorp.soul_absorption_shield": "灵魂护盾",
   "effect.lobecorp.spirit_absorption_shield": "精神护盾",
+  "effect.lobecorp.stun": "眩晕",
   "entity.lobecorp.entity_corpse": "实体尸体",
   "entity.lobecorp.entity_corpse.display_name": "%s尸体",
   "jade.lobecorp.erosion": " 侵蚀：%s",

@@ -9,6 +9,7 @@ import org.unitego.seedoflight.api.combat.CombatShields;
 import org.unitego.seedoflight.api.combat.CombatAttachments;
 import org.unitego.seedoflight.api.combat.EquipmentComponents;
 import org.unitego.seedoflight.api.combat.Remains;
+import org.unitego.seedoflight.api.control.Stun;
 import org.unitego.seedoflight.api.virtual.VirtualSpace;
 
 @Mod(SeedOfLight.ID)
@@ -18,6 +19,7 @@ public final class SeedOfLight {
 
 	public SeedOfLight(IEventBus bus, ModContainer container) {
 		if (STANDALONE) {
+			Stun.init(bus);
 			CombatAttributes.init(bus);
 			CombatShields.init(bus, container);
 			CombatAttachments.init(bus);
