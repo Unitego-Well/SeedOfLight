@@ -108,28 +108,47 @@ public final class VirtualSpace implements AutoCloseable {
 		if (!published && visible.isEmpty()) return;
 		var dimension = level.dimension().identifier();
 		long now = level.getGameTime();
+
+		// 当刻快照可以共享，校正的起点取各玩家上次下发的视图。
 		for (var node : visible.values()) {
-			var position = node.world.position();
-			var velocity = position.subtract(node.previous.position());
-			if (node.view == null || node.view.needsUpdate(dimension, now, position, velocity)) {
-				node.view = new VirtualView(node.id, node.type, dimension, now, now + node.lifetime - node.age, position, velocity);
-			}
+			node.view = null;
 		}
+
 		for (var player : level.players()) {
+			var previous = views(player);
 			var next = new ArrayList<VirtualView>();
 			for (var node : visible.values()) {
 				var point = node.world.position();
 				if (player.distanceToSqr(point) > node.rangeSquared) continue;
 				var chunk = ChunkPos.containing(BlockPos.containing(point));
 				if (!player.getChunkTrackingView().contains(chunk.x(), chunk.z(), false)) continue;
-				next.add(node.view);
+
+				next.add(node.snapshot(dimension, now));
 				if (next.size() == VIEW_LIMIT) break;
 			}
-			if (next.equals(views(player))) continue;
+
+			if (!needsSync(previous, next)) {
+				continue;
+			}
+
 			if (next.isEmpty()) player.removeData(VIEWS);
 			else player.setData(VIEWS, List.copyOf(next));
 		}
 		published = !visible.isEmpty();
+	}
+
+	private static boolean needsSync(List<VirtualView> previous, List<VirtualView> next) {
+		if (previous.size() != next.size()) {
+			return true;
+		}
+
+		for (int index = 0; index < next.size(); index++) {
+			if (previous.get(index).needsUpdate(next.get(index))) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	void tick() {
@@ -210,9 +229,18 @@ public final class VirtualSpace implements AutoCloseable {
 			if (range < 1 || range > 512) throw new IllegalArgumentException("Invalid tracking range");
 			this.type = Objects.requireNonNull(type);
 			rangeSquared = range * range;
-			view = null;
 			visible.put(id, this);
 			return this;
+		}
+
+		private VirtualView snapshot(Identifier dimension, long now) {
+			if (view == null) {
+				var position = world.position();
+				var velocity = position.equals(previous.position()) ? Vec3.ZERO : position.subtract(previous.position());
+				view = new VirtualView(id, type, dimension, now, now + lifetime - age, position, velocity);
+			}
+
+			return view;
 		}
 
 		public Node attach(LcTransform offset, int ticks, Predicate<Node> update) {
