@@ -37,7 +37,23 @@ public final class CombatShields {
 	private static final Set<DamageContainer> RESOLVED = Collections.synchronizedSet(
 			Collections.newSetFromMap(new WeakHashMap<>()));
 	private static final ScopedValue<Hit> CURRENT = ScopedValue.newInstance();
-	private record Hit(LivingEntity target, DamageSource source) {}
+	private static final class Hit {
+		private final LivingEntity target;
+		private final DamageSource source;
+		private DamageContainer container;
+
+		private Hit(LivingEntity target, DamageSource source) {
+			this.target = target;
+			this.source = source;
+		}
+
+		boolean matches(LivingEntity victim, DamageContainer incoming) {
+			if (target != victim || source != incoming.getSource()) return false;
+			// 即使嵌套伤害复用了来源，只有本次命中的容器已结算。
+			if (container == null) container = incoming;
+			return container == incoming;
+		}
+	}
 
 	private static final DeferredRegister<MobEffect> EFFECTS = DeferredRegister.create(BuiltInRegistries.MOB_EFFECT, "lobecorp");
 	private static final Channel[] CHANNELS = Channel.values();
@@ -79,7 +95,7 @@ public final class CombatShields {
 		});
 	}
 
-	/// Apply the health remainder of a call to CombatResources.resolve without a second shield pass.
+	/// Apply the health remainder of CombatResources.resolve without repeating multipliers or shields.
 	public static boolean hurtResolved(ServerLevel level, LivingEntity target, DamageSource source, float amount) {
 		if (amount <= 0 || !Float.isFinite(amount)) return false;
 		return ScopedValue.where(CURRENT, new Hit(target, source)).call(() -> target.hurtServer(level, source, amount));
@@ -91,12 +107,17 @@ public final class CombatShields {
 		RESOLVED.add(event.getContainer());
 	}
 
+	/// 当前容器已完成四色结算，后续入伤监听器只处理生命余量。
+	public static boolean resolved(LivingIncomingDamageEvent event) {
+		return RESOLVED.contains(event.getContainer())
+				|| CURRENT.isBound() && CURRENT.get().matches(event.getEntity(), event.getContainer());
+	}
+
 	private static void beforeDamage(LivingDamageEvent.Pre event) {
 		var target = event.getEntity();
 		if (target.level().isClientSide() || !target.hasData(CombatAttachments.SHIELDS)) return;
 		if (RESOLVED.remove(event.getContainer())) return;
-		var hit = CURRENT.isBound() ? CURRENT.get() : null;
-		if (hit != null && hit.target == target && hit.source == event.getSource()) return;
+		if (CURRENT.isBound() && CURRENT.get().matches(target, event.getContainer())) return;
 		float damage = event.getNewDamage();
 		if (!(damage > 0)) return;
 		for (var channel : CHANNELS) {

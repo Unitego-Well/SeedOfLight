@@ -2,9 +2,11 @@ package org.unitego.seedoflight.api.combat;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockMakers;
 import org.unitego.seedoflight.api.combat.ResourceDamageEvent.Resource;
@@ -16,6 +18,27 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class CombatResourcesTest {
+	@Test void markAndGuardStackOnceAndZeroIncomingCannotTriggerNegativeDefense() {
+		var target = mock(LivingEntity.class, withSettings().mockMaker(MockMakers.INLINE));
+		var taken = new AttributeInstance(CombatAttributes.DAMAGE_TAKEN, ignored -> {});
+		when(target.getAttribute(CombatAttributes.DAMAGE_TAKEN)).thenReturn(taken);
+		when(target.getAttributeValue(CombatAttributes.PHYSICAL)).thenReturn(1D);
+		when(target.getAttributeValue(CombatAttributes.PHYSICAL_DEFENSE)).thenReturn(-2D);
+		var hit = Map.of(Channel.PHYSICS, 8F);
+		taken.addTransientModifier(new AttributeModifier(Identifier.parse("lobecorp:effect.hatred_mark_damage_taken"),
+				0.5, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+		assertEquals(14, CombatResources.resolve(target, hit));
+		taken.addTransientModifier(new AttributeModifier(Identifier.parse("lobecorp:effect.queen_damage_reduction"),
+				-0.5, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+		assertEquals(8, CombatResources.resolve(target, hit));
+		taken.setBaseValue(0);
+		assertEquals(0, CombatResources.resolve(target, hit));
+		taken.setBaseValue(1);
+		when(target.getAttributeValue(CombatAttributes.PHYSICAL)).thenReturn(-0.5D);
+		assertEquals(0, CombatResources.resolve(target, hit));
+		verify(target).heal(3F);
+	}
+
 	@Test void defenseIsAppliedAfterPositiveScalingOnly() {
 		var target = mock(LivingEntity.class, withSettings().mockMaker(MockMakers.INLINE));
 		when(target.getAttributeValue(CombatAttributes.PHYSICAL)).thenReturn(2D, 0D, -0.5D, 1D);

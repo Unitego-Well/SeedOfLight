@@ -4,6 +4,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.neoforged.neoforge.common.NeoForge;
+import org.jspecify.annotations.Nullable;
 import org.unitego.seedoflight.SeedOfLight;
 import org.unitego.seedoflight.api.combat.ResourceDamageEvent.Resource;
 import org.unitego.seedoflight.api.containment.WorkRisk.Channel;
@@ -14,10 +15,24 @@ public final class CombatResources {
 	private CombatResources() {}
 
 	public static float resolve(LivingEntity target, Map<Channel, Float> amounts) {
-		float physical = scaled(target, amounts, Channel.PHYSICS, CombatAttributes.PHYSICAL, CombatAttributes.PHYSICAL_DEFENSE);
-		float erosion = scaled(target, amounts, Channel.EROSION, CombatAttributes.EROSION, CombatAttributes.EROSION_DEFENSE);
-		float spirit = scaled(target, amounts, Channel.SPIRIT, CombatAttributes.SPIRIT, CombatAttributes.SPIRIT_DEFENSE);
-		float soul = scaled(target, amounts, Channel.THE_SOUL, CombatAttributes.SOUL, CombatAttributes.SOUL_DEFENSE);
+		return resolve(target, null, amounts);
+	}
+
+	/// 接收本次命中的原始通道值。生命余量通过 CombatShields.hurtResolved 或 setResolved 交回引擎。
+	public static float resolve(LivingEntity target, @Nullable LivingEntity attacker, Map<Channel, Float> amounts) {
+		double multiplier = 1;
+		if (SeedOfLight.STANDALONE) {
+			var taken = target.getAttribute(CombatAttributes.DAMAGE_TAKEN);
+			if (taken != null) multiplier = taken.getValue();
+			if (attacker != null) {
+				if (attacker != target && ResourceBreaks.preventsCombat(attacker)) return 0;
+				multiplier *= ResourceBreaks.outgoing(attacker);
+			}
+		}
+		float physical = scaled(target, amounts, multiplier, Channel.PHYSICS, CombatAttributes.PHYSICAL, CombatAttributes.PHYSICAL_DEFENSE);
+		float erosion = scaled(target, amounts, multiplier, Channel.EROSION, CombatAttributes.EROSION, CombatAttributes.EROSION_DEFENSE);
+		float spirit = scaled(target, amounts, multiplier, Channel.SPIRIT, CombatAttributes.SPIRIT, CombatAttributes.SPIRIT_DEFENSE);
+		float soul = scaled(target, amounts, multiplier, Channel.THE_SOUL, CombatAttributes.SOUL, CombatAttributes.SOUL_DEFENSE);
 		boolean hasMind = (spirit != 0 || erosion > 0) && target.getAttribute(CombatAttributes.MAX_RATIONALITY) != null;
 		boolean hasSoul = soul != 0 && target.getAttribute(CombatAttributes.MAX_SOUL) != null;
 		if (!hasMind) spirit *= 0.5F;
@@ -48,10 +63,11 @@ public final class CombatResources {
 		return (float) Math.min(Float.MAX_VALUE, overflow / limit * health);
 	}
 
-	private static float scaled(LivingEntity target, Map<Channel, Float> amounts, Channel channel,
+	private static float scaled(LivingEntity target, Map<Channel, Float> amounts, double multiplier, Channel channel,
 	                            Holder<Attribute> vulnerability, Holder<Attribute> defense) {
 		float amount = amounts.getOrDefault(channel, 0F);
 		if (!Float.isFinite(amount) || amount < 0) throw new IllegalArgumentException("Invalid channel value");
+		amount = (float) Math.min(Float.MAX_VALUE, amount * multiplier);
 		if (amount == 0) return 0;
 		double coefficient = target.getAttributeValue(vulnerability);
 		double scaled = amount * coefficient;

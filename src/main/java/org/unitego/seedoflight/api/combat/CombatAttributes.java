@@ -68,9 +68,10 @@ public final class CombatAttributes {
 			}
 		});
 		NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, (LivingIncomingDamageEvent event) -> {
+			if (CombatShields.resolved(event)) return;
 			double multiplier = event.getEntity().getAttributeValue(DAMAGE_TAKEN);
-			if (event.getSource().getEntity() instanceof LivingEntity actor && actor != event.getEntity()) {
-				if (ResourceBreaks.preventsCombat(actor)) {
+			if (event.getSource().getEntity() instanceof LivingEntity actor) {
+				if (actor != event.getEntity() && ResourceBreaks.preventsCombat(actor)) {
 					event.setCanceled(true);
 					return;
 				}

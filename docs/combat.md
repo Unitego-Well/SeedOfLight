@@ -13,7 +13,7 @@
 - `combat.CombatAttributes`：精神、灵魂、工作速度、成功率和四色承伤属性。保留已有 `lobecorp` 注册 ID。原 `CombatData`、`CombatMemory`、`CombatPolicy`、`ICombatant` 保留 Java 包名与 `combat_relations` 存档键。
 - `combat.EquipmentDamageEvent`：装备基础伤害已确定时，用 `apply(wearer, weapon, amount)` 统一结算一次。监听器可检查物品与穿戴者，调用 `setAmount` 调整结果。未安装任何联动时保留原值。
 
-`combat.CombatResources.resolve` 处理独立版工作反击和技能的四色倍率、固定防御、精神与灵魂扣除，返回仍须结算的生命伤害。`combat.EquipmentComponents` 注册旧强化等级、来源 UUID、危险等级等原 ID；旧技能、通道、条件与待处理项以复合数据保留，保留字段不表示已运行旧版行为。旧宿主在场时不注册这些类型。
+`combat.CombatResources.resolve` 接收原始四色伤害。三参数重载传入施加者，在命中时先应用承伤和输出倍率，再按通道处理系数、固定防御、护盾和资源余额。返回的生命余量交由 CombatShields.hurtResolved 或 setResolved 结算一次。`combat.EquipmentComponents` 注册旧强化等级、来源 UUID、危险等级等原 ID；旧技能、通道、条件与待处理项以复合数据保留，保留字段不表示已运行旧版行为。旧宿主在场时不注册这些类型。
 
 `api.virtue.Virtues` 读取四德的基础点与实际点，提供等级判定、加点和派生属性刷新。基础点由实体属性保存，入场、工作成长和魔镜轮换时用原修饰器 ID 刷新。勇气影响生命上限，谨慎影响理智上限，自律影响工作成功率、速度、挖掘和击退，正义影响移速、攻速和游泳速度。
 
