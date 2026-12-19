@@ -49,6 +49,8 @@ class WorkProgramTest {
 				{"mode":"BORROWED","duration_ticks":80,"effect":"external:custom"}
 				""");
 		var tool = ToolProgram.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+		assertEquals(WorkRisk.NONE, tool.risk());
+		assertEquals(new ToolProgram(tool.mode(), 80, 0, tool.effect(), List.of(), true), tool);
 		var event = new GatherToolProgramsEvent();
 		event.register(TYPE, tool);
 		event.effect(TYPE, tool.mode(), context -> true);
@@ -57,6 +59,19 @@ class WorkProgramTest {
 		assertThrows(IllegalArgumentException.class, () -> event.register(TYPE, tool));
 		assertThrows(IllegalArgumentException.class, () -> event.effect(TYPE, tool.mode(), context -> true));
 		assertThrows(IllegalArgumentException.class, () -> new ToolProgram(tool.mode(), 0, 1, tool.effect(), List.of(), true));
+	}
+
+	@Test
+	void timedToolRiskUsesTheWorkChannelsAndRating() {
+		var json = JsonParser.parseString("""
+				{"mode":"CHANNELLED","duration_ticks":400,"risk":{"rating":3,"retaliation":{"physics":6,"spirit":4}}}
+				""");
+		var tool = ToolProgram.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+		assertEquals(new WorkRisk(0, false, Map.of(WorkRisk.Channel.PHYSICS, 6F, WorkRisk.Channel.SPIRIT, 4F), 3), tool.risk());
+		var encoded = ToolProgram.CODEC.encodeStart(JsonOps.INSTANCE, tool).getOrThrow();
+		assertEquals(tool, ToolProgram.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow());
+		json.getAsJsonObject().getAsJsonObject("risk").addProperty("rating", 6);
+		assertTrue(ToolProgram.CODEC.parse(JsonOps.INSTANCE, json).isError());
 	}
 
 	@Test

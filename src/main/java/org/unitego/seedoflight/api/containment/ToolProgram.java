@@ -10,7 +10,12 @@ import java.util.Objects;
 import java.util.Optional;
 
 public record ToolProgram(Mode mode, int duration, float heal, Optional<Identifier> effect,
-                          List<WorkProgram.Stage> stages, boolean enabled) {
+                          List<WorkProgram.Stage> stages, boolean enabled, WorkRisk risk) {
+	public ToolProgram(Mode mode, int duration, float heal, Optional<Identifier> effect,
+	                   List<WorkProgram.Stage> stages, boolean enabled) {
+		this(mode, duration, heal, effect, stages, enabled, WorkRisk.NONE);
+	}
+
 	public enum Mode implements StringRepresentable {
 		INSTANT, CHANNELLED, BORROWED;
 		@Override public String getSerializedName() { return name(); }
@@ -22,12 +27,14 @@ public record ToolProgram(Mode mode, int duration, float heal, Optional<Identifi
 			Codec.FLOAT.optionalFieldOf("heal", 0F).forGetter(ToolProgram::heal),
 			Identifier.CODEC.optionalFieldOf("effect").forGetter(ToolProgram::effect),
 			WorkProgram.Stage.CODEC.listOf().optionalFieldOf("research_stages", List.of()).forGetter(ToolProgram::stages),
-			Codec.BOOL.optionalFieldOf("enabled", true).forGetter(ToolProgram::enabled)
+			Codec.BOOL.optionalFieldOf("enabled", true).forGetter(ToolProgram::enabled),
+			WorkRisk.CODEC.optionalFieldOf("risk", WorkRisk.NONE).forGetter(ToolProgram::risk)
 	).apply(fields, ToolProgram::new));
 
 	public ToolProgram {
 		Objects.requireNonNull(mode);
 		Objects.requireNonNull(effect);
+		Objects.requireNonNull(risk);
 		stages = List.copyOf(stages);
 		if (duration < 0 || (mode == Mode.INSTANT) != (duration == 0) || heal < 0 || !Float.isFinite(heal)
 				|| stages.stream().map(WorkProgram.Stage::id).distinct().count() != stages.size()) {
