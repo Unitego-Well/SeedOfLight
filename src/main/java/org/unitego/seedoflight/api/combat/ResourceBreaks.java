@@ -50,7 +50,7 @@ public final class ResourceBreaks {
 		NeoForge.EVENT_BUS.addListener((EntityTickEvent.Post event) -> {
 			if (event.getEntity() instanceof LivingEntity living && !living.level().isClientSide() && living.isAlive()
 					&& (living.hasData(CombatAttachments.BREAK) || living.hasData(CombatAttachments.RESOURCES))) {
-				refresh(living);
+				refresh(living, true);
 			}
 		});
 	}
@@ -84,6 +84,10 @@ public final class ResourceBreaks {
 	}
 
 	static void refresh(LivingEntity entity) {
+		refresh(entity, false);
+	}
+
+	private static void refresh(LivingEntity entity, boolean tick) {
 		if (!entity.isAlive() || entity.level().isClientSide()) return;
 		var state = entity.getExistingDataOrNull(CombatAttachments.BREAK);
 		boolean boss = boss(entity);
@@ -96,8 +100,9 @@ public final class ResourceBreaks {
 		float mind = CombatResources.balance(entity, Resource.SPIRIT);
 		float soul = CombatResources.balance(entity, Resource.SOUL);
 		float maxSoul = CombatResources.maximum(entity, Resource.SOUL);
+		float maxMind = CombatResources.maximum(entity, Resource.SPIRIT);
 		boolean panic = CombatResources.broken(Resource.SPIRIT, state.getBooleanOr("panic_broken", false),
-				mind, CombatResources.maximum(entity, Resource.SPIRIT));
+				mind, maxMind);
 		boolean previous = state.getBooleanOr("soul_broken", false);
 		boolean depleted = CombatResources.broken(Resource.SOUL, previous, soul, maxSoul);
 		if (previous != depleted) {
@@ -129,6 +134,9 @@ public final class ResourceBreaks {
 		};
 		modifier(entity, CombatAttributes.DAMAGE_TAKEN, VULNERABILITY, depleted ? vulnerability : 0);
 		if (depleted && FRACTURED_ECHO.equals(type)) entity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 2, 0, false, false, true));
+		if (tick && (mind >= 0 && mind < maxMind || soul < maxSoul)) {
+			ResourceRecovery.tick(entity, mind, maxMind, soul, maxSoul);
+		}
 	}
 
 	static double penalty(String type, float soul, float maximum) {

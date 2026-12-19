@@ -22,6 +22,12 @@ public final class CombatAttributes {
 	private static final DeferredRegister<Attribute> REGISTER = DeferredRegister.create(BuiltInRegistries.ATTRIBUTE, "lobecorp");
 	public static final DeferredHolder<Attribute, RangedAttribute> MAX_RATIONALITY = register("max_rationality", 20, 0);
 	public static final DeferredHolder<Attribute, RangedAttribute> MAX_SOUL = register("max_the_soul", 20, 0);
+	public static final DeferredHolder<Attribute, RangedAttribute> RATIONALITY_RECOVERY_AMOUNT = register("rationality_recovery_amount", 1, 0);
+	public static final DeferredHolder<Attribute, RangedAttribute> RATIONALITY_RECOVERY_INTERVAL = register("rationality_recovery_interval", 0.5, 0);
+	public static final DeferredHolder<Attribute, RangedAttribute> RATIONALITY_RECOVERY_DELAY = register("rationality_recovery_delay", 10, 0);
+	public static final DeferredHolder<Attribute, RangedAttribute> SOUL_RECOVERY_AMOUNT = register("soul_recovery_amount", 1, 0);
+	public static final DeferredHolder<Attribute, RangedAttribute> SOUL_RECOVERY_INTERVAL = register("soul_recovery_interval", 0.5, 0);
+	public static final DeferredHolder<Attribute, RangedAttribute> SOUL_RECOVERY_DELAY = register("soul_recovery_delay", 10, 0);
 	public static final DeferredHolder<Attribute, RangedAttribute> DAMAGE_TAKEN = register("damage_taken_multiplier", 1, 0, 1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> WORK_SUCCESS = register("work_success_rate", 0, -1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> WORK_SPEED = register("work_speed", 0, -1024);
@@ -53,6 +59,7 @@ public final class CombatAttributes {
 	public static void init(IEventBus bus) {
 		REGISTER.register(bus);
 		ResourceBreaks.init();
+		ResourceRecovery.init();
 		NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
 			if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity living) Virtues.refresh(living);
 		});
@@ -70,6 +77,8 @@ public final class CombatAttributes {
 		bus.addListener((EntityAttributeModificationEvent event) -> {
 			var shared = List.of(MAX_RATIONALITY, MAX_SOUL, DAMAGE_TAKEN, PHYSICAL, SPIRIT, EROSION, SOUL,
 					PHYSICAL_DEFENSE, SPIRIT_DEFENSE, EROSION_DEFENSE, SOUL_DEFENSE,
+					RATIONALITY_RECOVERY_AMOUNT, RATIONALITY_RECOVERY_INTERVAL, RATIONALITY_RECOVERY_DELAY,
+					SOUL_RECOVERY_AMOUNT, SOUL_RECOVERY_INTERVAL, SOUL_RECOVERY_DELAY,
 					FORTITUDE, PRUDENCE, TEMPERANCE, JUSTICE);
 			for (var type : event.getTypes()) {
 				for (var attribute : shared) {

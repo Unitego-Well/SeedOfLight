@@ -19,6 +19,8 @@ public final class CombatAttachments {
 			DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, "lobecorp");
 	public static final DeferredHolder<AttachmentType<?>, AttachmentType<Balances>> RESOURCES = TYPES.register(
 			"lc_resources", () -> AttachmentType.builder(Balances::full).serialize(Balances.CODEC.fieldOf("resources")).build());
+	static final DeferredHolder<AttachmentType<?>, AttachmentType<ResourceRecovery>> RECOVERY_CLOCK = TYPES.register(
+			"recovery_clock", () -> AttachmentType.builder(ResourceRecovery::new).build());
 	public static final DeferredHolder<AttachmentType<?>, AttachmentType<Long>> RECOVERY = TYPES.register(
 			"resource_recovery", () -> AttachmentType.builder(() -> 0L).serialize(Codec.LONG.fieldOf("soul_depleted_until")).build());
 	public static final DeferredHolder<AttachmentType<?>, AttachmentType<CompoundTag>> BREAK = compound("resource_break", "state");

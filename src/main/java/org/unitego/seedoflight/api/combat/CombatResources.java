@@ -90,14 +90,11 @@ public final class CombatResources {
 
 	private static float current(LivingEntity target, Resource resource, String key, float limit, CombatAttachments.Balances balances) {
 		var data = target.getPersistentData();
-		long now = target.level().getGameTime();
-		long last = data.getLongOr(key + "_tick", now);
-		if (resource == Resource.SOUL && SeedOfLight.STANDALONE) {
-			var until = target.getExistingDataOrNull(CombatAttachments.RECOVERY);
-			if (until != null) last = Math.max(last, until);
-		}
 		float initial = balances == null ? data.getFloatOr(key, limit) : balances.current(resource, limit);
 		if (!Float.isFinite(initial)) initial = limit;
+		if (SeedOfLight.STANDALONE) return Math.clamp(initial, resource == Resource.SPIRIT ? -limit : 0, limit);
+		long now = target.level().getGameTime();
+		long last = data.getLongOr(key + "_tick", now);
 		if (resource == Resource.SPIRIT && initial < 0) return Math.max(-limit, initial);
 		return Math.clamp(initial + Math.max(0, now - last) / 20F, 0, limit);
 	}
@@ -119,8 +116,8 @@ public final class CombatResources {
 		float remaining = Math.clamp(balance, spirit ? -limit : 0, limit);
 		if (balances == null) data.putFloat(key, remaining);
 		else target.setData(CombatAttachments.RESOURCES, balances.with(resource, remaining, limit));
-		data.putLong(key + "_tick", target.level().getGameTime());
 		if (SeedOfLight.STANDALONE) ResourceBreaks.refresh(target);
+		else data.putLong(key + "_tick", target.level().getGameTime());
 		if (cost > 0 && remaining < current) {
 			float lost = (float) Math.min(Float.MAX_VALUE, (double) current - remaining);
 			NeoForge.EVENT_BUS.post(new ResourceDamageEvent.Loss(target, resource, lost));

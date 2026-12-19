@@ -6,6 +6,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockMakers;
@@ -48,6 +51,73 @@ class ResourceBreaksTest {
 			until = call.getArgument(1);
 			return old;
 		}).when(target).setData(eq(CombatAttachments.RECOVERY), anyLong());
+	}
+
+	private void enableRecovery() {
+		var clock = new ResourceRecovery();
+		when(target.hasData(CombatAttachments.BREAK)).thenReturn(true);
+		when(target.getExistingDataOrNull(CombatAttachments.RECOVERY_CLOCK)).thenReturn(clock);
+		when(target.getAttributeValue(CombatAttributes.RATIONALITY_RECOVERY_AMOUNT)).thenReturn(1D);
+		when(target.getAttributeValue(CombatAttributes.SOUL_RECOVERY_AMOUNT)).thenReturn(1D);
+		when(target.getAttributeValue(CombatAttributes.RATIONALITY_RECOVERY_INTERVAL)).thenReturn(0.5D);
+		when(target.getAttributeValue(CombatAttributes.SOUL_RECOVERY_INTERVAL)).thenReturn(0.5D);
+		when(target.getAttributeValue(CombatAttributes.RATIONALITY_RECOVERY_DELAY)).thenReturn(10D);
+		when(target.getAttributeValue(CombatAttributes.SOUL_RECOVERY_DELAY)).thenReturn(10D);
+	}
+
+	private void tick(long now) {
+		when(level.getGameTime()).thenReturn(now);
+		NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(target));
+	}
+
+	@Test void oldBalancesWithoutTimestampRecoverOnlyOnScheduledServerTicks() {
+		enableRecovery();
+		var saved = new CombatAttachments.Balances(5, 4, 10, 10);
+		when(target.getExistingDataOrNull(CombatAttachments.RESOURCES)).thenReturn(saved);
+		when(target.getAttributeValue(CombatAttributes.RATIONALITY_RECOVERY_INTERVAL)).thenReturn(0.51D);
+		when(target.getAttributeValue(CombatAttributes.RATIONALITY_RECOVERY_AMOUNT)).thenReturn(2D);
+		until = 900;
+		state.putBoolean("soul_broken", true);
+		tick(100);
+		tick(110);
+		verify(target, never()).setData(eq(CombatAttachments.RESOURCES), any(CombatAttachments.Balances.class));
+		tick(111);
+		verify(target).setData(CombatAttachments.RESOURCES, new CombatAttachments.Balances(12.2F, 4, 20, 10));
+		assertEquals(900, until);
+	}
+
+	@Test void damageExtendsBothDelaysAndReadingAloneNeverRecovers() {
+		enableRecovery();
+		CombatResources.resolve(target, Map.of(Channel.SPIRIT, 10F));
+		tick(150);
+		CombatResources.resolve(target, Map.of(Channel.THE_SOUL, 10F));
+		tick(349);
+		assertEquals(10, CombatResources.balance(target, Resource.SPIRIT));
+		tick(350);
+		assertEquals(11.2F, CombatResources.balance(target, Resource.SPIRIT), 1e-5F);
+		assertEquals(11.2F, CombatResources.balance(target, Resource.SOUL), 1e-5F);
+		tick(359);
+		assertEquals(11.2F, CombatResources.balance(target, Resource.SOUL), 1e-5F);
+		tick(360);
+		when(level.getGameTime()).thenReturn(6000L);
+		assertEquals(12.4F, CombatResources.balance(target, Resource.SPIRIT), 1e-5F);
+	}
+
+	@Test void bossIgnoresOrdinaryDelayButWaitsForDepletionAndCannotAutoHealNegativeMind() {
+		enableRecovery();
+		when(target.is(Tags.EntityTypes.BOSSES)).thenReturn(true);
+		CombatResources.resolve(target, Map.of(Channel.SPIRIT, 10F, Channel.THE_SOUL, 20F));
+		tick(1);
+		tick(10);
+		assertEquals(10, CombatResources.balance(target, Resource.SPIRIT));
+		tick(11);
+		assertEquals(12, CombatResources.balance(target, Resource.SPIRIT));
+		CombatResources.resolve(target, Map.of(Channel.SPIRIT, 13F));
+		tick(599);
+		assertEquals(0, CombatResources.balance(target, Resource.SOUL));
+		tick(600);
+		assertEquals(2, CombatResources.balance(target, Resource.SOUL));
+		assertEquals(-1, CombatResources.balance(target, Resource.SPIRIT));
 	}
 
 	@Test void panicLocksUntilZeroAndKeepsOtherFields() {
