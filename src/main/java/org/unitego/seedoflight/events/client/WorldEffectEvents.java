@@ -24,12 +24,14 @@ public final class WorldEffectEvents {
 
 	@SubscribeEvent
 	public static void tick(ClientTickEvent.Post event) {
-		PhotonEffects.tick();
+		if (SeedOfLight.STANDALONE) {
+			PhotonEffects.tick();
+		}
 	}
 
 	@SubscribeEvent
 	public static void unload(LevelEvent.Unload event) {
-		if (event.getLevel() instanceof ClientLevel level) {
+		if (SeedOfLight.STANDALONE && event.getLevel() instanceof ClientLevel level) {
 			PhotonEffects.unload(level);
 		}
 	}

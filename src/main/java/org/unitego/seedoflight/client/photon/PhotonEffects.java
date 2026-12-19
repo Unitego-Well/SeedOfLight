@@ -11,11 +11,16 @@ import net.minecraft.resources.Identifier;
 import org.joml.Vector3f;
 import org.unitego.seedoflight.api.volume.SdfPlacement;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class PhotonEffects {
+	private static final int MAX_IDLE = 2;
 	private static final List<PhotonEffects> ACTIVE = new ArrayList<>();
+	private static final Map<Identifier, ArrayDeque<Player>> IDLE = new HashMap<>();
 	private final ClientLevel level;
 	private final Identifier effect;
 	private final long deadline;
@@ -30,7 +35,10 @@ public final class PhotonEffects {
 	}
 
 	public static boolean play(Minecraft game, Identifier effect, SdfPlacement placement, int maxTicks) {
-		var player = Photon.create(game, effect);
+		var player = borrow(game, effect);
+		if (player == null) {
+			player = Photon.create(game, effect);
+		}
 		if (player == null) {
 			return false;
 		}
@@ -62,7 +70,11 @@ public final class PhotonEffects {
 			if (level == current && !player.ended()) {
 				if (!releasing && level.getGameTime() >= deadline) {
 					releasing = true;
-					player.destroy(false);
+					if (player instanceof Photon photon) {
+						photon.requestRelease();
+					} else {
+						player.destroy(false);
+					}
 				}
 
 				return false;
@@ -71,8 +83,42 @@ public final class PhotonEffects {
 			LogUtils.getLogger().warn("Cannot update Photon effect {}", effect, failure);
 		}
 
-		close();
+		if (player instanceof Photon photon && photon.canReuse(level)) {
+			park(photon);
+		} else {
+			close();
+		}
 		return true;
+	}
+
+	private static Player borrow(Minecraft game, Identifier id) {
+		var queue = IDLE.get(id);
+		while (queue != null && !queue.isEmpty()) {
+			var player = queue.removeFirst();
+			if (player instanceof Photon photon && photon.canBorrow(game.level)) {
+				return player;
+			}
+			close(player);
+		}
+		if (queue != null && queue.isEmpty()) {
+			IDLE.remove(id);
+		}
+		return null;
+	}
+
+	private static void park(Photon photon) {
+		try {
+			photon.destroy(true);
+			var queue = IDLE.computeIfAbsent(photon.id(), _ -> new ArrayDeque<>());
+			if (queue.size() >= MAX_IDLE) {
+				close(photon);
+			} else {
+				queue.addLast(photon);
+			}
+		} catch (RuntimeException | LinkageError failure) {
+			LogUtils.getLogger().warn("Cannot reuse Photon effect {}", photon.id(), failure);
+			close(photon);
+		}
 	}
 
 	public static void unload(ClientLevel level) {
@@ -84,18 +130,35 @@ public final class PhotonEffects {
 			playback.close();
 			return true;
 		});
+		IDLE.values().removeIf(queue -> {
+			queue.removeIf(player -> {
+				if (!(player instanceof Photon photon) || photon.level() != level) {
+					return false;
+				}
+				close(player);
+				return true;
+			});
+			return queue.isEmpty();
+		});
 	}
 
 	public static void clear() {
 		ACTIVE.forEach(PhotonEffects::close);
 		ACTIVE.clear();
+		IDLE.values().forEach(queue -> queue.forEach(PhotonEffects::close));
+		IDLE.clear();
 	}
 
 	private void close() {
+		close(player);
+	}
+
+	private static void close(Player player) {
 		try {
 			player.destroy(true);
 		} catch (RuntimeException | LinkageError failure) {
-			LogUtils.getLogger().warn("Cannot release Photon effect {}", effect, failure);
+			var id = player instanceof Photon photon ? photon.id() : null;
+			LogUtils.getLogger().warn("Cannot release Photon effect {}", id, failure);
 		}
 	}
 
@@ -130,6 +193,22 @@ public final class PhotonEffects {
 		@Override public boolean ended() {
 			// 自然退场后 isValid() 立即变为 false，退出段和尾粒子仍由引擎跟踪。
 			return !runtime.isTracked() || FXHelper.getCachedFX(id) != definition || runtime.isFinished();
+		}
+
+		private boolean canBorrow(ClientLevel current) {
+			return level == current && FXHelper.getCachedFX(id) == definition;
+		}
+
+		private boolean canReuse(ClientLevel current) {
+			return level == current && FXHelper.getCachedFX(id) == definition;
+		}
+
+		private void requestRelease() {
+			if (runtime.sections().hasRelease()) {
+				runtime.sections().release();
+			} else {
+				runtime.destroy(false);
+			}
 		}
 
 		@Override public void destroy(boolean force) {
