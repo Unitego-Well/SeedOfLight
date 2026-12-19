@@ -46,6 +46,7 @@ enum EntityTooltip implements IEntityComponentProvider {
 	private static String format(double number) { return String.format(Locale.ROOT, "%.2f", number); }
 
 	private static void resource(ITooltip tooltip, CompoundTag data, String name, int color) {
+		if (!data.contains(name)) return;
 		tooltip.add(Component.translatable("jade.lobecorp." + name, format(data.getFloatOr(name, 0)),
 				format(data.getFloatOr("max_" + name, 0))).withColor(color));
 	}

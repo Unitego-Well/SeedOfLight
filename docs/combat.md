@@ -13,11 +13,11 @@
 - `combat.CombatAttributes`：精神、灵魂、工作速度、成功率和四色承伤属性。保留已有 `lobecorp` 注册 ID。原 `CombatData`、`CombatMemory`、`CombatPolicy`、`ICombatant` 保留 Java 包名与 `combat_relations` 存档键。
 - `combat.EquipmentDamageEvent`：装备基础伤害已确定时，用 `apply(wearer, weapon, amount)` 统一结算一次。监听器可检查物品与穿戴者，调用 `setAmount` 调整结果。未安装任何联动时保留原值。
 
-`combat.CombatResources.resolve` 处理独立版工作反击和技能的四色倍率、精神与灵魂扣除，返回仍须结算的生命伤害。`combat.EquipmentComponents` 注册旧强化等级、来源 UUID、危险等级等原 ID；旧技能、通道、条件与待处理项以复合数据保留，保留字段不表示已运行旧版行为。旧宿主在场时不注册这些类型。
+`combat.CombatResources.resolve` 处理独立版工作反击和技能的四色倍率、固定防御、精神与灵魂扣除，返回仍须结算的生命伤害。`combat.EquipmentComponents` 注册旧强化等级、来源 UUID、危险等级等原 ID；旧技能、通道、条件与待处理项以复合数据保留，保留字段不表示已运行旧版行为。旧宿主在场时不注册这些类型。
 
 ## 资源与护盾
 
-`CombatResources.balance(entity, resource)` 返回当前有符号余额，保留负理智。`fraction` 用于只接受非负值的比例显示。两者均不发起结算。
+`CombatResources.balance(entity, resource)` 返回当前有符号余额，保留负理智。`fraction` 用于只接受非负值的比例显示。两者均不发起结算。正系数先乘后扣固定防御，零系数免疫，负系数跳过固定防御并恢复对应生命或资源。缺少上限属性时，精神按 0.5 倍、正灵魂按 1.5 倍折为生命伤害。上限为零的已有属性仍走资源路径。
 
 安装 Jade 后，独立模式沿用 `lobecorp:entity_information` 提示，展示四色属性、理智和灵魂。实体可实现 `DangerRating.dangerRating()` 提供 1–5 的危险等级，0 表示未知。掉落物读取旧 `danger_level` 组件。Jade 为可选适配，业务模组无需依赖它。
 

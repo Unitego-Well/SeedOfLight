@@ -2,13 +2,70 @@ package org.unitego.seedoflight.api.combat;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockMakers;
 import org.unitego.seedoflight.api.combat.ResourceDamageEvent.Resource;
 import org.unitego.seedoflight.api.containment.WorkRisk.Channel;
 
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class CombatResourcesTest {
+	@Test void defenseIsAppliedAfterPositiveScalingOnly() {
+		var target = mock(LivingEntity.class, withSettings().mockMaker(MockMakers.INLINE));
+		when(target.getAttributeValue(CombatAttributes.PHYSICAL)).thenReturn(2D, 0D, -0.5D, 1D);
+		when(target.getAttributeValue(CombatAttributes.PHYSICAL_DEFENSE)).thenReturn(3D, -5D);
+		var hit = Map.of(Channel.PHYSICS, 6F);
+		assertEquals(9, CombatResources.resolve(target, hit));
+		assertEquals(0, CombatResources.resolve(target, hit));
+		assertEquals(0, CombatResources.resolve(target, hit));
+		verify(target).heal(3F);
+		assertEquals(11, CombatResources.resolve(target, hit));
+		assertEquals(0, CombatResources.resolve(target, Map.of(Channel.PHYSICS, 0F)));
+	}
+
+	@Test void missingResourcesConvertButZeroMaximumDoesNot() {
+		var target = mock(LivingEntity.class, withSettings().mockMaker(MockMakers.INLINE));
+		when(target.getAttributeValue(CombatAttributes.SPIRIT)).thenReturn(1D);
+		when(target.getAttributeValue(CombatAttributes.SOUL)).thenReturn(1D);
+		var hit = Map.of(Channel.SPIRIT, 4F, Channel.THE_SOUL, 6F);
+		assertEquals(11, CombatResources.resolve(target, hit));
+		var maximum = mock(AttributeInstance.class, withSettings().mockMaker(MockMakers.INLINE));
+		var level = mock(ServerLevel.class, withSettings().mockMaker(MockMakers.INLINE));
+		when(target.level()).thenReturn(level);
+		when(target.getPersistentData()).thenReturn(new CompoundTag());
+		when(target.getAttribute(CombatAttributes.MAX_RATIONALITY)).thenReturn(maximum);
+		when(target.getAttribute(CombatAttributes.MAX_SOUL)).thenReturn(maximum);
+		assertEquals(0, CombatResources.resolve(target, hit));
+	}
+
+	@Test void negativeCoefficientsRestoreOnlyTheirOwnResources() {
+		var target = mock(LivingEntity.class, withSettings().mockMaker(MockMakers.INLINE));
+		var maximum = mock(AttributeInstance.class, withSettings().mockMaker(MockMakers.INLINE));
+		var level = mock(ServerLevel.class, withSettings().mockMaker(MockMakers.INLINE));
+		var data = new CompoundTag();
+		data.putFloat("containment:rationality", 1);
+		data.putFloat("containment:soul", 2);
+		when(target.level()).thenReturn(level);
+		when(target.getPersistentData()).thenReturn(data);
+		when(target.getAttribute(CombatAttributes.MAX_RATIONALITY)).thenReturn(maximum);
+		when(target.getAttribute(CombatAttributes.MAX_SOUL)).thenReturn(maximum);
+		when(target.getAttributeValue(CombatAttributes.MAX_RATIONALITY)).thenReturn(20D);
+		when(target.getAttributeValue(CombatAttributes.MAX_SOUL)).thenReturn(20D);
+		when(target.getAttributeValue(CombatAttributes.SPIRIT)).thenReturn(-1D);
+		when(target.getAttributeValue(CombatAttributes.SOUL)).thenReturn(-2D);
+		when(target.getAttributeValue(CombatAttributes.EROSION)).thenReturn(-1D);
+		assertEquals(0, CombatResources.resolve(target, Map.of(Channel.SPIRIT, 4F, Channel.THE_SOUL, 6F, Channel.EROSION, 2F)));
+		assertEquals(5, CombatResources.balance(target, Resource.SPIRIT));
+		assertEquals(14, CombatResources.balance(target, Resource.SOUL));
+		verify(target).heal(2F);
+	}
+
 	@Test void legacyShieldPoolsAreIsolatedAndKeepUnknownData() {
 		var data = new CompoundTag();
 		data.putString("extension", "kept");

@@ -24,6 +24,10 @@ public final class CombatAttributes {
 	public static final DeferredHolder<Attribute, RangedAttribute> SPIRIT = register("spirit_vulnerable", 1, -1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> EROSION = register("erosion_vulnerable", 1.5, -1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> SOUL = register("the_soul_vulnerable", 2, -1024);
+	public static final DeferredHolder<Attribute, RangedAttribute> PHYSICAL_DEFENSE = register("physics_defense", 0, -1024);
+	public static final DeferredHolder<Attribute, RangedAttribute> SPIRIT_DEFENSE = register("spirit_defense", 0, -1024);
+	public static final DeferredHolder<Attribute, RangedAttribute> EROSION_DEFENSE = register("erosion_defense", 0, -1024);
+	public static final DeferredHolder<Attribute, RangedAttribute> SOUL_DEFENSE = register("the_soul_defense", 0, -1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> FORTITUDE = register("fortitude_points", 0, -1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> PRUDENCE = register("prudence_points", 0, -1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> TEMPERANCE = register("temperance_points", 0, -1024);
@@ -49,6 +53,7 @@ public final class CombatAttributes {
 		});
 		bus.addListener((EntityAttributeModificationEvent event) -> {
 			var shared = List.of(MAX_RATIONALITY, MAX_SOUL, DAMAGE_TAKEN, PHYSICAL, SPIRIT, EROSION, SOUL,
+					PHYSICAL_DEFENSE, SPIRIT_DEFENSE, EROSION_DEFENSE, SOUL_DEFENSE,
 					FORTITUDE, PRUDENCE, TEMPERANCE, JUSTICE);
 			for (var type : event.getTypes()) {
 				for (var attribute : shared) {

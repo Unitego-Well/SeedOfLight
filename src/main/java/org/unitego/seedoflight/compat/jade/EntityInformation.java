@@ -52,10 +52,14 @@ public final class EntityInformation implements IWailaPlugin, IServerDataProvide
 			data.putDouble("SPIRIT", living.getAttributeValue(CombatAttributes.SPIRIT));
 			data.putDouble("EROSION", living.getAttributeValue(CombatAttributes.EROSION));
 			data.putDouble("THE_SOUL", living.getAttributeValue(CombatAttributes.SOUL));
-			data.putFloat("rationality", CombatResources.balance(living, Resource.SPIRIT));
-			data.putFloat("max_rationality", (float) living.getAttributeValue(CombatAttributes.MAX_RATIONALITY));
-			data.putFloat("soul", CombatResources.balance(living, Resource.SOUL));
-			data.putFloat("max_soul", (float) living.getAttributeValue(CombatAttributes.MAX_SOUL));
+			if (living.getAttribute(CombatAttributes.MAX_RATIONALITY) != null) {
+				data.putFloat("rationality", CombatResources.balance(living, Resource.SPIRIT));
+				data.putFloat("max_rationality", (float) living.getAttributeValue(CombatAttributes.MAX_RATIONALITY));
+			}
+			if (living.getAttribute(CombatAttributes.MAX_SOUL) != null) {
+				data.putFloat("soul", CombatResources.balance(living, Resource.SOUL));
+				data.putFloat("max_soul", (float) living.getAttributeValue(CombatAttributes.MAX_SOUL));
+			}
 		}
 		if (!data.isEmpty()) output.put(DATA, data);
 	}
