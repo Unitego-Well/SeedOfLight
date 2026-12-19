@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.mockito.MockMakers;
@@ -20,6 +21,16 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class CommandSkillsTest {
+	@Test void legacyProvidersNeverReceiveAPositionAsAnEntityOrder() {
+		var attack = new Offer(Identifier.parse("example:attack"), true, 0);
+		var provider = new CommandSkills() {
+			@Override public List<Offer> commandSkills() { return List.of(attack); }
+			@Override public boolean commandSkill(Identifier id, Mob target) { return fail("Unexpected entity cast"); }
+		};
+		assertEquals(0, provider.commandPositionRange(attack.id()));
+		assertFalse(provider.commandSkillAt(attack.id(), Vec3.ZERO));
+	}
+
 	@Test void onlyLoadedTicksAdvanceCooldownsAndResetDropsOnlyOneFraction() {
 		var unit = mock(Mob.class, withSettings().mockMaker(MockMakers.INLINE));
 		var level = mock(ServerLevel.class, withSettings().mockMaker(MockMakers.INLINE));
