@@ -25,7 +25,7 @@
 
 安装 Jade 后，独立模式沿用 `lobecorp:entity_information` 提示，展示四色属性、理智和灵魂。实体可实现 `DangerRating.dangerRating()` 提供 1–5 的危险等级，0 表示未知。掉落物读取旧 `danger_level` 组件。Jade 为可选适配，业务模组无需依赖它。
 
-`combat.CombatAttachments` 在独立模式保留旧 `lc_resources`、`resource_recovery`、`resource_break` 与 `lc_shields`。`CombatResources.resolve` 对已有余额按上限比例折算并写回，保留灵魂耗尽恢复期限。未使用旧附件的实体继续使用独立版持久数据。理智可以降到负上限，触底时进入崩溃，恢复至零时解除。灵魂耗尽后恢复至全满才解除，溢出按最大生命与灵魂上限之比换算。`CombatAttributes.DAMAGE_TAKEN` 对应原总承伤倍率。
+`combat.CombatAttachments` 在独立模式保留旧 `lc_resources`、`resource_recovery`、`resource_break` 与 `lc_shields`。`CombatResources.resolve` 对已有余额按上限比例折算并写回，保留灵魂耗尽恢复期限。未使用旧附件的实体继续使用独立版持久数据，通过临时附件同步绝对余额。追踪者和玩家本人接收余额、耗尽标记、类型和灵魂生命惩罚比例。计时和额外存档字段只在服务端使用。理智可以降到负上限，触底时进入崩溃，恢复至零时解除。灵魂耗尽后恢复至全满才解除，溢出按最大生命与灵魂上限之比换算。`CombatAttributes.DAMAGE_TAKEN` 对应原总承伤倍率。
 
 `CombatShields.effect(channel)` 返回原四色护盾效果，默认每级 10 点，新通道替换旧通道。`remaining` 只读有效余额。`CombatResources.resolve` 在资源与生命结算前扣除匹配的盾，不从效果等级反推旧存档剩余额度。普通伤害在 NeoForge 的伤害预处理末尾按物理、精神、侵蚀、灵魂依次扣盾。调用方将四色结算后的生命余量传给 `CombatShields.hurtResolved`，在近战事件内用 `CombatShields.setResolved`，避免重复吸收。
 

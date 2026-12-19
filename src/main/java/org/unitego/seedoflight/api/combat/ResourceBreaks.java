@@ -1,8 +1,12 @@
 package org.unitego.seedoflight.api.combat;
 
+import io.netty.buffer.ByteBuf;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -24,6 +28,8 @@ import org.unitego.seedoflight.SeedOfLight;
 import org.unitego.seedoflight.api.combat.ResourceDamageEvent.Resource;
 import org.unitego.seedoflight.api.control.Stun;
 
+import java.util.Optional;
+
 public final class ResourceBreaks {
 	private static final TagKey<EntityType<?>> BOSS = TagKey.create(Registries.ENTITY_TYPE, Identifier.parse("lobecorp:boss"));
 	private static final Identifier MOVEMENT = Identifier.parse("lobecorp:panic_movement");
@@ -35,8 +41,31 @@ public final class ResourceBreaks {
 	private static final String AGITATED = "lobecorp:agitated";
 	private static final String FINAL_CURTAIN = "lobecorp:final_curtain";
 	private static final String FRACTURED_ECHO = "lobecorp:fractured_echo";
+	static final StreamCodec<ByteBuf, CompoundTag> STREAM_CODEC = StreamCodec.composite(
+			ByteBufCodecs.optional(Identifier.STREAM_CODEC), state -> type(state, "panic_type"),
+			ByteBufCodecs.optional(Identifier.STREAM_CODEC), state -> type(state, "soul_type"),
+			ByteBufCodecs.BOOL, state -> state.getBooleanOr("panic_broken", false),
+			ByteBufCodecs.BOOL, state -> state.getBooleanOr("soul_broken", false),
+			ByteBufCodecs.DOUBLE, state -> state.getDoubleOr("soul_health_penalty_ratio", 0),
+			ResourceBreaks::readState);
 
 	private ResourceBreaks() {}
+
+	private static Optional<Identifier> type(CompoundTag state, String key) {
+		return state.getString(key).filter(value -> !value.isEmpty()).map(Identifier::tryParse)
+				.filter(id -> id.toString().length() <= FriendlyByteBuf.MAX_STRING_LENGTH);
+	}
+
+	private static CompoundTag readState(Optional<Identifier> panic, Optional<Identifier> soul, boolean panicBroken,
+	                                     boolean soulBroken, double penalty) {
+		var state = new CompoundTag();
+		panic.ifPresent(type -> state.putString("panic_type", type.toString()));
+		soul.ifPresent(type -> state.putString("soul_type", type.toString()));
+		state.putBoolean("panic_broken", panicBroken);
+		state.putBoolean("soul_broken", soulBroken);
+		state.putDouble("soul_health_penalty_ratio", Double.isFinite(penalty) ? Math.clamp(penalty, 0, 1) : 0);
+		return state;
+	}
 
 	static void init() {
 		NeoForge.EVENT_BUS.addListener((AttackEntityEvent event) -> {
@@ -88,13 +117,13 @@ public final class ResourceBreaks {
 
 	private static void refresh(LivingEntity entity, boolean tick) {
 		if (!entity.isAlive() || entity.level().isClientSide()) return;
-		var state = entity.getExistingDataOrNull(CombatAttachments.BREAK);
+		var stored = entity.getExistingDataOrNull(CombatAttachments.BREAK);
+		var state = stored;
 		boolean boss = boss(entity);
 		if (state == null || !state.contains("panic_type") || !state.contains("soul_type")) {
 			state = state == null ? new CompoundTag() : state.copy();
 			if (!state.contains("panic_type")) state.putString("panic_type", defaultPanic(entity, boss));
 			if (!state.contains("soul_type")) state.putString("soul_type", boss ? FRACTURED_ECHO : FINAL_CURTAIN);
-			entity.setData(CombatAttachments.BREAK, state);
 		}
 		float mind = CombatResources.balance(entity, Resource.SPIRIT);
 		float soul = CombatResources.balance(entity, Resource.SOUL);
@@ -112,12 +141,12 @@ public final class ResourceBreaks {
 		double penalty = penalty(type, soul, maxSoul);
 		if (previous != depleted || panic != state.getBooleanOr("panic_broken", false)
 				|| penalty != state.getDoubleOr("soul_health_penalty_ratio", 0)) {
-			state = state.copy();
+			if (state == stored) state = state.copy();
 			state.putBoolean("panic_broken", panic);
 			state.putBoolean("soul_broken", depleted);
 			state.putDouble("soul_health_penalty_ratio", penalty);
-			entity.setData(CombatAttachments.BREAK, state);
 		}
+		if (state != stored) entity.setData(CombatAttachments.BREAK, state);
 		var behavior = state.getStringOr("panic_type", "");
 		boolean stunned = panic && PANIC.equals(behavior);
 		if (stunned && entity.isUsingItem() && entity.getUseItem().getItem() instanceof ProjectileWeaponItem) entity.stopUsingItem();

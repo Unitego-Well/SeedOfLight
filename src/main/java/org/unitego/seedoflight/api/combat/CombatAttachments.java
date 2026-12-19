@@ -2,9 +2,11 @@ package org.unitego.seedoflight.api.combat;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import java.util.Map;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -16,17 +18,26 @@ import org.unitego.seedoflight.api.combat.ResourceDamageEvent.Resource;
 import org.unitego.seedoflight.api.control.EntityGrabState;
 import org.unitego.seedoflight.api.control.EntityGrabUtil;
 
+import java.util.Map;
+import java.util.Optional;
+
 public final class CombatAttachments {
 	private static final DeferredRegister<AttachmentType<?>> TYPES =
 			DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, "lobecorp");
 	public static final DeferredHolder<AttachmentType<?>, AttachmentType<Balances>> RESOURCES = TYPES.register(
-			"lc_resources", () -> AttachmentType.builder(Balances::full).serialize(Balances.CODEC.fieldOf("resources")).build());
+			"lc_resources", () -> AttachmentType.builder(Balances::full).serialize(Balances.CODEC.fieldOf("resources"))
+					.sync(Balances.STREAM_CODEC).build());
+	static final DeferredHolder<AttachmentType<?>, AttachmentType<CurrentValues>> CURRENT_VALUES = TYPES.register(
+			"current_resources", () -> AttachmentType.builder(() -> CurrentValues.EMPTY).sync(CurrentValues.STREAM_CODEC).build());
 	static final DeferredHolder<AttachmentType<?>, AttachmentType<ResourceRecovery>> RECOVERY_CLOCK = TYPES.register(
 			"recovery_clock", () -> AttachmentType.builder(ResourceRecovery::new).build());
 	public static final DeferredHolder<AttachmentType<?>, AttachmentType<Long>> RECOVERY = TYPES.register(
 			"resource_recovery", () -> AttachmentType.builder(() -> 0L).serialize(Codec.LONG.fieldOf("soul_depleted_until")).build());
-	public static final DeferredHolder<AttachmentType<?>, AttachmentType<CompoundTag>> BREAK = compound("resource_break", "state");
-	public static final DeferredHolder<AttachmentType<?>, AttachmentType<CompoundTag>> SHIELDS = compound("lc_shields", "shields");
+	public static final DeferredHolder<AttachmentType<?>, AttachmentType<CompoundTag>> BREAK = TYPES.register(
+			"resource_break", () -> AttachmentType.builder(() -> new CompoundTag()).serialize(CompoundTag.CODEC.fieldOf("state"))
+					.sync(ResourceBreaks.STREAM_CODEC).build());
+	public static final DeferredHolder<AttachmentType<?>, AttachmentType<CompoundTag>> SHIELDS = TYPES.register(
+			"lc_shields", () -> AttachmentType.builder(() -> new CompoundTag()).serialize(CompoundTag.CODEC.fieldOf("shields")).build());
 
 	public static final DeferredHolder<AttachmentType<?>, AttachmentType<EntityGrabState>> ENTITY_GRAB = TYPES.register(
 			"entity_grab", () -> AttachmentType.builder(EntityGrabState::new).sync(EntityGrabState.STREAM_CODEC).build());
@@ -39,15 +50,31 @@ public final class CombatAttachments {
 
 	private CombatAttachments() {}
 
-	private static DeferredHolder<AttachmentType<?>, AttachmentType<CompoundTag>> compound(String id, String field) {
-		return TYPES.register(id, () -> AttachmentType.builder(() -> new CompoundTag())
-				.serialize(CompoundTag.CODEC.fieldOf(field)).build());
-	}
-
 	public static void init(IEventBus bus) {
 		TYPES.register(bus);
 		EntityGrabUtil.init();
 		EntitySkillCooldownClock.init();
+	}
+
+	/// 独立版存档使用绝对值。未写入的通道随上限填满，只在追踪时传递已有值。
+	record CurrentValues(Optional<Float> rationality, Optional<Float> soul) {
+		private static final CurrentValues EMPTY = new CurrentValues(Optional.empty(), Optional.empty());
+		private static final StreamCodec<ByteBuf, CurrentValues> STREAM_CODEC = StreamCodec.composite(
+				ByteBufCodecs.optional(ByteBufCodecs.FLOAT), CurrentValues::rationality,
+				ByteBufCodecs.optional(ByteBufCodecs.FLOAT), CurrentValues::soul, CurrentValues::new);
+
+		static void sync(LivingEntity entity, CompoundTag data) {
+			var next = new CurrentValues(data.getFloat("containment:rationality").filter(Float::isFinite),
+					data.getFloat("containment:soul").filter(Float::isFinite));
+			var previous = entity.getExistingDataOrNull(CURRENT_VALUES);
+			if (next.equals(previous)) return;
+			if (!next.equals(EMPTY)) entity.setData(CURRENT_VALUES, next);
+			else if (previous != null) entity.removeData(CURRENT_VALUES);
+		}
+
+		float current(Resource resource, float limit) {
+			return (resource == Resource.SPIRIT ? rationality : soul).orElse(limit);
+		}
 	}
 
 	public record Balances(float rationality, float soul, float maxRationality, float maxSoul) {
@@ -57,6 +84,9 @@ public final class CombatAttachments {
 				Codec.FLOAT.fieldOf("max_rationality").forGetter(Balances::maxRationality),
 				Codec.FLOAT.fieldOf("max_the_soul").forGetter(Balances::maxSoul)
 		).apply(fields, Balances::new));
+		private static final StreamCodec<ByteBuf, Balances> STREAM_CODEC = StreamCodec.composite(
+				ByteBufCodecs.FLOAT, Balances::rationality, ByteBufCodecs.FLOAT, Balances::soul,
+				ByteBufCodecs.FLOAT, Balances::maxRationality, ByteBufCodecs.FLOAT, Balances::maxSoul, Balances::new);
 
 		private static Balances full(IAttachmentHolder holder) {
 			if (!(holder instanceof LivingEntity entity)) return new Balances(0, 0, 0, 0);
