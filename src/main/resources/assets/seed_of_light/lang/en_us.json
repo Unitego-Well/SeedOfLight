@@ -76,5 +76,6 @@
   "tooltip.lobecorp.equipment_requirements.raw_value": "raw value",
   "tooltip.lobecorp.equipment_requirements.temperance": "Temperance",
   "tooltip.lobecorp.equipment_requirements.title": "Usage requirements",
-  "attribute.name.lobecorp.damage_taken_multiplier": "Damage Taken Multiplier"
+  "attribute.name.lobecorp.damage_taken_multiplier": "Damage Taken Multiplier",
+  "attribute.name.lobecorp.entity_skill_cooldown_multiplier": "Entity Skill Cooldown Multiplier"
 }

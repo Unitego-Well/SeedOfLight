@@ -76,5 +76,6 @@
   "tooltip.lobecorp.equipment_requirements.raw_value": "原值",
   "tooltip.lobecorp.equipment_requirements.temperance": "自律",
   "tooltip.lobecorp.equipment_requirements.title": "使用要求",
-  "attribute.name.lobecorp.damage_taken_multiplier": "承伤倍率"
+  "attribute.name.lobecorp.damage_taken_multiplier": "承伤倍率",
+  "attribute.name.lobecorp.entity_skill_cooldown_multiplier": "实体技能冷却倍率"
 }

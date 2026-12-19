@@ -31,6 +31,29 @@ class CommandSkillsTest {
 		assertFalse(provider.commandSkillAt(attack.id(), Vec3.ZERO));
 	}
 
+
+	@Test void onlyFreshCastsScaleAndRoundUpTheirCooldown() {
+		var unit = mock(Mob.class, withSettings().mockMaker(MockMakers.INLINE));
+		var values = new AtomicReference<Map<Identifier, Long>>(Map.of());
+		when(unit.getExistingDataOrNull(CombatAttachments.SKILL_COOLDOWNS)).thenAnswer(call -> values.get());
+		doAnswer(call -> values.getAndSet(call.getArgument(1))).when(unit).setData(eq(CombatAttachments.SKILL_COOLDOWNS), anyMap());
+		var group = Identifier.parse("example:shared");
+		EntitySkillCooldownClock.start(unit, group, 5);
+		assertEquals(5, EntitySkillCooldownClock.remaining(unit, group));
+		var multiplier = new AttributeInstance(CombatAttributes.SKILL_COOLDOWN_MULTIPLIER, ignored -> {});
+		when(unit.getAttribute(CombatAttributes.SKILL_COOLDOWN_MULTIPLIER)).thenReturn(multiplier);
+		multiplier.setBaseValue(0.5);
+		EntitySkillCooldownClock.start(unit, group, 5);
+		assertEquals(3, EntitySkillCooldownClock.remaining(unit, group));
+		multiplier.setBaseValue(0);
+		assertEquals(3, EntitySkillCooldownClock.remaining(unit, group));
+		EntitySkillCooldownClock.set(unit, group, 5);
+		assertEquals(5, EntitySkillCooldownClock.remaining(unit, group));
+		EntitySkillCooldownClock.start(unit, group, 5);
+		assertEquals(0, EntitySkillCooldownClock.remaining(unit, group));
+	}
+
+
 	@Test void onlyLoadedTicksAdvanceCooldownsAndResetDropsOnlyOneFraction() {
 		var unit = mock(Mob.class, withSettings().mockMaker(MockMakers.INLINE));
 		var level = mock(ServerLevel.class, withSettings().mockMaker(MockMakers.INLINE));

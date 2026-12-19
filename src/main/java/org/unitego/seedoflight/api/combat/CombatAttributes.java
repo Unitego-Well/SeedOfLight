@@ -32,6 +32,7 @@ public final class CombatAttributes {
 	public static final DeferredHolder<Attribute, RangedAttribute> SOUL_RECOVERY_INTERVAL = register("soul_recovery_interval", 0.5, 0);
 	public static final DeferredHolder<Attribute, RangedAttribute> SOUL_RECOVERY_DELAY = register("soul_recovery_delay", 10, 0);
 	public static final DeferredHolder<Attribute, RangedAttribute> SKILL_COOLDOWN_SPEED = register("entity_skill_cooldown_speed", 1, 0, 1024);
+	public static final DeferredHolder<Attribute, RangedAttribute> SKILL_COOLDOWN_MULTIPLIER = register("entity_skill_cooldown_multiplier", 1, 0, 1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> DAMAGE_TAKEN = register("damage_taken_multiplier", 1, 0, 1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> WORK_SUCCESS = register("work_success_rate", 0, -1024);
 	public static final DeferredHolder<Attribute, RangedAttribute> WORK_SPEED = register("work_speed", 0, -1024);
@@ -114,6 +115,7 @@ public final class CombatAttributes {
 				}
 			}
 			event.add(EntityType.PLAYER, SKILL_COOLDOWN_SPEED);
+			event.add(EntityType.PLAYER, SKILL_COOLDOWN_MULTIPLIER);
 			event.add(EntityType.PLAYER, WORK_SUCCESS);
 			event.add(EntityType.PLAYER, WORK_SPEED);
 		});

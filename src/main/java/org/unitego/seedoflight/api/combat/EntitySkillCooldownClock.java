@@ -31,6 +31,13 @@ public final class EntitySkillCooldownClock {
 		return current == null ? 0 : Math.max(0, current.getOrDefault(skill, 0L));
 	}
 
+	/// 成功施放时只应用一次倍率。已结算的剩余刻仍由 set 原样写入。
+	public static void start(LivingEntity entity, Identifier skill, int baseTicks) {
+		var multiplier = entity.getAttribute(CombatAttributes.SKILL_COOLDOWN_MULTIPLIER);
+		int ticks = multiplier == null ? baseTicks : (int) Math.ceil(baseTicks * multiplier.getValue());
+		set(entity, skill, Math.max(0, ticks));
+	}
+
 	public static void set(LivingEntity entity, Identifier skill, long ticks) {
 		var clock = entity.getExistingDataOrNull(CombatAttachments.SKILL_CLOCK);
 		if (clock != null) clock.reset(skill);
