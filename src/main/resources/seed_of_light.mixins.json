@@ -6,12 +6,21 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "EntityGrabMixin",
-    "StunnedMobMixin"
+    "StunnedMobMixin",
+    "text.TextStyleMixin",
+    "text.TextStyleEqualityMixin",
+    "text.TextStyleCodecMixin"
   ],
   "client": [
     "PlayerModelMixin",
     "ItemInHandLayerMixin",
     "SubWindowPositionMixin",
+    "text.PreparedGlyphMixin",
+    "text.GlyphDecorationMixin",
+    "text.GlyphBufferMixin",
+    "text.TextRenderSetupMixin",
+    "text.TextRenderTypeAccess",
+    "text.FontProviderAccess",
     "pit.PitVanillaShaderMixin",
     "pit.PitVanillaDrawMixin",
     "pit.PitEntityDispatcherMixin",

@@ -1,7 +1,11 @@
 package org.unitego.seedoflight.mixin.text;
 
 import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
 
+@Mixin(RenderType.class)
 public interface TextRenderTypeAccess {
-	RenderSetup lobecorp$textState();
+	@Accessor("state") RenderSetup lobecorp$textState();
 }

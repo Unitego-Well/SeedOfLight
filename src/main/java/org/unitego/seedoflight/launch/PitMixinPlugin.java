@@ -19,6 +19,9 @@ public final class PitMixinPlugin implements IMixinConfigPlugin {
 
 	@Override
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+		if (mixinClassName.startsWith("org.unitego.seedoflight.mixin.text.")) {
+			return FMLLoader.getCurrent().getLoadingModList().getModFileById("lobecorp") == null;
+		}
 		if (!mixinClassName.startsWith(PACKAGE)) return true;
 		var mods = FMLLoader.getCurrent().getLoadingModList();
 		return applies(mixinClassName, id -> mods.getModFileById(id) != null);
