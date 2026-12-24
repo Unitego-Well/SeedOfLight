@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
@@ -150,6 +151,47 @@ class CombatShieldsTest {
 		assertEquals(4, CombatShields.remaining(target, Channel.SPIRIT));
 		assertEquals(2, apply(new DamageContainer(source, 6)));
 		verify(target).removeEffect(CombatShields.effect(Channel.SPIRIT));
+	}
+
+	@Test void cancelledIncomingPreservesBothPoolsAndTheNextResourceOnlyHitCommitsOnce() {
+		var data = new CompoundTag();
+		when(target.getPersistentData()).thenReturn(data);
+		when(target.getMainHandItem()).thenReturn(ItemStack.EMPTY);
+		when(target.getAttribute(CombatAttributes.MAX_RATIONALITY)).thenReturn(mock(AttributeInstance.class));
+		when(target.getAttributeValue(CombatAttributes.MAX_RATIONALITY)).thenReturn(20D);
+		when(target.getAttributeValue(CombatAttributes.SPIRIT)).thenReturn(1D);
+		var channels = Map.of(Channel.SPIRIT, 8F);
+		var canceled = new LivingIncomingDamageEvent(target, new DamageContainer(source, 8));
+		var first = CombatResources.prepare(target, null, channels);
+		first.applyTo(canceled);
+		canceled.setCanceled(true);
+		assertEquals(0, canceled.getAmount());
+		assertEquals(5, CombatShields.remaining(target, Channel.SPIRIT));
+		assertFalse(first.lostResource());
+		assertFalse(data.contains("containment:rationality"));
+
+		var second = CombatResources.prepare(target, null, channels);
+		assertFalse(second.hurt(level, source));
+		verify(target, never()).hurtServer(eq(level), eq(source), anyFloat());
+		assertTrue(second.lostResource());
+		assertEquals(17, data.getFloatOr("containment:rationality", -1));
+		assertEquals(0, CombatShields.remaining(target, Channel.SPIRIT));
+		assertEquals(3, CombatShields.remaining(target, Channel.PHYSICS));
+		assertThrows(IllegalStateException.class, () -> second.hurt(level, source));
+	}
+
+	@Test void sameSourceNestedDamageCannotCommitAnOuterHitRejectedBeforePre() {
+		when(target.getAttributeValue(CombatAttributes.PHYSICAL)).thenReturn(1D);
+		damageTaken(1);
+		var outer = CombatResources.prepare(target, null, Map.of(Channel.PHYSICS, 7F));
+		when(target.hurtServer(level, source, 4)).thenAnswer(call -> {
+			var event = NeoForge.EVENT_BUS.post(new LivingIncomingDamageEvent(target, new DamageContainer(source, 4)));
+			assertEquals(0, incoming(1));
+			event.setCanceled(true);
+			return false;
+		});
+		assertFalse(outer.hurt(level, source));
+		assertEquals(2, CombatShields.remaining(target, Channel.PHYSICS));
 	}
 
 	@Test void meleeMarkerAppliesOnlyToItsContainer() {

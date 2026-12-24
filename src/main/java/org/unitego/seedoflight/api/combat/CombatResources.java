@@ -18,14 +18,20 @@ public final class CombatResources {
 		return resolve(target, null, amounts);
 	}
 
-	/// 接收本次命中的原始通道值。生命余量通过 CombatShields.hurtResolved 或 setResolved 交回引擎。
+	/// 即时结算供直接修改资源的调用使用。可能被入伤事件取消的攻击使用 prepare。
 	public static float resolve(LivingEntity target, @Nullable LivingEntity attacker, Map<Channel, Float> amounts) {
+		return prepare(target, attacker, amounts).commit();
+	}
+
+	public static CombatHit prepare(LivingEntity target, @Nullable LivingEntity attacker, Map<Channel, Float> amounts) {
 		double multiplier = 1;
 		if (SeedOfLight.STANDALONE) {
 			var taken = target.getAttribute(CombatAttributes.DAMAGE_TAKEN);
-			if (taken != null) multiplier = taken.getValue();
+			if (taken != null) {
+				multiplier = taken.getValue();
+			}
 			if (attacker != null) {
-				if (attacker != target && ResourceBreaks.preventsCombat(attacker)) return 0;
+				if (attacker != target && ResourceBreaks.preventsCombat(attacker)) return new CombatHit(target, 0, 0, 0, 0);
 				multiplier *= ResourceBreaks.outgoing(attacker);
 			}
 		}
@@ -33,28 +39,39 @@ public final class CombatResources {
 		float erosion = scaled(target, amounts, multiplier, Channel.EROSION, CombatAttributes.EROSION, CombatAttributes.EROSION_DEFENSE);
 		float spirit = scaled(target, amounts, multiplier, Channel.SPIRIT, CombatAttributes.SPIRIT, CombatAttributes.SPIRIT_DEFENSE);
 		float soul = scaled(target, amounts, multiplier, Channel.THE_SOUL, CombatAttributes.SOUL, CombatAttributes.SOUL_DEFENSE);
-		boolean hasMind = (spirit != 0 || erosion > 0) && target.getAttribute(CombatAttributes.MAX_RATIONALITY) != null;
-		boolean hasSoul = soul != 0 && target.getAttribute(CombatAttributes.MAX_SOUL) != null;
-		if (!hasMind) spirit *= 0.5F;
-		if (!hasSoul) soul = (float) Math.clamp(soul * 1.5D, 0, Float.MAX_VALUE);
-		physical = CombatShields.absorb(target, Channel.PHYSICS, physical);
-		erosion = CombatShields.absorb(target, Channel.EROSION, erosion);
-		spirit = CombatShields.absorb(target, Channel.SPIRIT, spirit);
-		soul = CombatShields.absorb(target, Channel.THE_SOUL, soul);
+		return new CombatHit(target, physical, erosion, spirit, soul);
+	}
+
+	static float settle(CombatHit hit, boolean commit) {
+		var target = hit.target;
+		boolean hasMind = (hit.spirit != 0 || hit.erosion > 0) && target.getAttribute(CombatAttributes.MAX_RATIONALITY) != null;
+		boolean hasSoul = hit.soul != 0 && target.getAttribute(CombatAttributes.MAX_SOUL) != null;
+		float physical = CombatShields.absorb(target, Channel.PHYSICS, hit.physical, commit);
+		float erosion = CombatShields.absorb(target, Channel.EROSION, hit.erosion, commit);
+		float spirit = CombatShields.absorb(target, Channel.SPIRIT, hasMind ? hit.spirit : hit.spirit * 0.5F, commit);
+		float converted = hasSoul ? hit.soul : (float) Math.clamp(hit.soul * 1.5D, 0, Float.MAX_VALUE);
+		float soul = CombatShields.absorb(target, Channel.THE_SOUL, converted, commit);
 		double health = (double) physical + erosion;
-		if (hasMind) {
-			float cost = (float) Math.min(Float.MAX_VALUE, (double) spirit + Math.max(0, erosion));
-			if (cost != 0) change(target, Resource.SPIRIT, "containment:rationality", CombatAttributes.MAX_RATIONALITY, cost);
-		} else {
+		if (!hasMind) {
 			health += spirit;
 		}
+		if (hasMind && commit) {
+			float cost = (float) Math.min(Float.MAX_VALUE, (double) spirit + Math.max(0, erosion));
+			if (cost != 0) {
+				change(target, Resource.SPIRIT, "containment:rationality", CombatAttributes.MAX_RATIONALITY, cost, hit);
+			}
+		}
 		if (hasSoul && soul != 0) {
-			float overflow = change(target, Resource.SOUL, "containment:soul", CombatAttributes.MAX_SOUL, soul);
-			if (overflow > 0) health += compensation(overflow, target.getAttributeValue(CombatAttributes.MAX_SOUL), target.getMaxHealth());
+			float overflow = commit
+					? change(target, Resource.SOUL, "containment:soul", CombatAttributes.MAX_SOUL, soul, hit)
+					: Math.max(0, soul - balance(target, Resource.SOUL));
+			health += compensation(overflow, target.getAttributeValue(CombatAttributes.MAX_SOUL), target.getMaxHealth());
 		} else {
 			health += soul;
 		}
-		if (health < 0) target.heal((float) Math.min(Float.MAX_VALUE, -health));
+		if (commit && health < 0) {
+			target.heal((float) Math.min(Float.MAX_VALUE, -health));
+		}
 		return (float) Math.clamp(health, 0, Float.MAX_VALUE);
 	}
 
@@ -100,7 +117,7 @@ public final class CombatResources {
 		if (amount == 0 || maximum(target, resource) <= 0) return;
 		boolean spirit = resource == Resource.SPIRIT;
 		change(target, resource, spirit ? "containment:rationality" : "containment:soul",
-				spirit ? CombatAttributes.MAX_RATIONALITY : CombatAttributes.MAX_SOUL, -amount);
+				spirit ? CombatAttributes.MAX_RATIONALITY : CombatAttributes.MAX_SOUL, -amount, null);
 	}
 
 	private static float current(LivingEntity target, Resource resource, String key, float limit, CombatAttachments.Balances balances) {
@@ -127,7 +144,8 @@ public final class CombatResources {
 				: remaining <= 0 || previous && remaining < limit;
 	}
 
-	private static float change(LivingEntity target, Resource resource, String key, Holder<Attribute> maximum, float cost) {
+	private static float change(LivingEntity target, Resource resource, String key, Holder<Attribute> maximum, float cost,
+	                            @Nullable CombatHit hit) {
 		var data = target.getPersistentData();
 		float limit = (float) target.getAttributeValue(maximum);
 		var balances = SeedOfLight.STANDALONE ? target.getExistingDataOrNull(CombatAttachments.RESOURCES) : null;
@@ -149,6 +167,7 @@ public final class CombatResources {
 			if (remaining != current) ResourceBreaks.changed(target, resource);
 		}
 		if (cost > 0 && remaining < current) {
+			hit.recordLoss();
 			float lost = (float) Math.min(Float.MAX_VALUE, (double) current - remaining);
 			NeoForge.EVENT_BUS.post(new ResourceDamageEvent.Loss(target, resource, lost));
 		}

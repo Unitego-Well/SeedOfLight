@@ -14,6 +14,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
@@ -26,7 +27,7 @@ import org.unitego.seedoflight.SeedOfLight;
 import org.unitego.seedoflight.api.containment.WorkRisk.Channel;
 
 import java.util.Collections;
-import java.util.Set;
+import java.util.Map;
 import java.util.WeakHashMap;
 
 public final class CombatShields {
@@ -36,26 +37,8 @@ public final class CombatShields {
 	private static final ModConfigSpec.DoubleValue PER_LEVEL = RULES.defineInRange("shield_additional_value_per_level", 10D, 0D, 1000D);
 	private static final ModConfigSpec CONFIG = RULES.pop(2).build();
 	// A cancelled incoming event may never reach Pre. Its container must not be kept alive.
-	private static final Set<DamageContainer> RESOLVED = Collections.synchronizedSet(
-			Collections.newSetFromMap(new WeakHashMap<>()));
+	private static final Map<DamageContainer, Hit> RESOLVED = Collections.synchronizedMap(new WeakHashMap<>());
 	private static final ScopedValue<Hit> CURRENT = ScopedValue.newInstance();
-	private static final class Hit {
-		private final LivingEntity target;
-		private final DamageSource source;
-		private DamageContainer container;
-
-		private Hit(LivingEntity target, DamageSource source) {
-			this.target = target;
-			this.source = source;
-		}
-
-		boolean matches(LivingEntity victim, DamageContainer incoming) {
-			if (target != victim || source != incoming.getSource()) return false;
-			// 即使嵌套伤害复用了来源，只有本次命中的容器已结算。
-			if (container == null) container = incoming;
-			return container == incoming;
-		}
-	}
 
 	private static final DeferredRegister<MobEffect> EFFECTS = DeferredRegister.create(BuiltInRegistries.MOB_EFFECT, "lobecorp");
 	private static final Channel[] CHANNELS = Channel.values();
@@ -103,6 +86,7 @@ public final class CombatShields {
 
 	public static void init(IEventBus bus, ModContainer container) {
 		container.registerConfig(ModConfig.Type.SERVER, CONFIG);
+		NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, CombatShields::bind);
 		NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, CombatShields::beforeDamage);
 		EFFECTS.register(bus);
 		NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, CombatShields::added);
@@ -118,26 +102,64 @@ public final class CombatShields {
 	/// Apply the health remainder of CombatResources.resolve without repeating multipliers or shields.
 	public static boolean hurtResolved(ServerLevel level, LivingEntity target, DamageSource source, float amount) {
 		if (amount <= 0 || !Float.isFinite(amount)) return false;
-		return ScopedValue.where(CURRENT, new Hit(target, source)).call(() -> target.hurtServer(level, source, amount));
+		return hurt(level, target, source, amount, null);
+	}
+
+	static boolean hurt(ServerLevel level, LivingEntity target, DamageSource source, float amount, CombatHit pending) {
+		var hit = new Hit(target, source, pending, amount);
+		return ScopedValue.where(CURRENT, hit).call(() -> {
+			if (amount > 0) return target.hurtServer(level, source, amount);
+			if (target.isDeadOrDying() || target.isInvulnerableTo(level, source)) return false;
+
+			// 纯资源命中仍允许取消，但不触发原版击退、无敌帧或受伤动画。
+			var container = new DamageContainer(source, 0);
+			if (CommonHooks.onEntityIncomingDamage(target, container)) return false;
+
+			float overflow = CommonHooks.onLivingDamagePre(target, container);
+			return overflow > 0 && hurtResolved(level, target, source, overflow);
+		});
+	}
+
+	private static void bind(LivingIncomingDamageEvent event) {
+		if (CURRENT.isBound()) {
+			CURRENT.get().matches(event.getEntity(), event.getContainer());
+		}
 	}
 
 	/// For melee attacks already inside NeoForge's damage pipeline.
 	public static void setResolved(LivingIncomingDamageEvent event, float amount) {
+		defer(event, null, amount);
+	}
+
+	static void defer(LivingIncomingDamageEvent event, CombatHit pending, float amount) {
 		event.setAmount(amount);
-		RESOLVED.add(event.getContainer());
+		RESOLVED.put(event.getContainer(), new Hit(event.getEntity(), event.getSource(), pending, amount));
 	}
 
 	/// 当前容器已完成四色结算，后续入伤监听器只处理生命余量。
 	public static boolean resolved(LivingIncomingDamageEvent event) {
-		return RESOLVED.contains(event.getContainer())
+		return RESOLVED.containsKey(event.getContainer())
 				|| CURRENT.isBound() && CURRENT.get().matches(event.getEntity(), event.getContainer());
 	}
 
 	private static void beforeDamage(LivingDamageEvent.Pre event) {
 		var target = event.getEntity();
-		if (target.level().isClientSide() || !target.hasData(CombatAttachments.SHIELDS)) return;
-		if (RESOLVED.remove(event.getContainer())) return;
-		if (CURRENT.isBound() && CURRENT.get().matches(target, event.getContainer())) return;
+		if (target.level().isClientSide()) return;
+
+		var hit = RESOLVED.remove(event.getContainer());
+		if (hit == null && CURRENT.isBound() && CURRENT.get().matches(target, event.getContainer())) {
+			hit = CURRENT.get();
+		}
+		if (hit != null) {
+			if (hit.pending != null) {
+				float actual = hit.pending.commit();
+				if (actual != hit.preview) {
+					event.setNewDamage(Math.max(0, event.getNewDamage() + (actual - hit.preview)));
+				}
+			}
+			return;
+		}
+		if (!target.hasData(CombatAttachments.SHIELDS)) return;
 		float damage = event.getNewDamage();
 		if (!(damage > 0)) return;
 		for (var channel : CHANNELS) {
@@ -213,18 +235,48 @@ public final class CombatShields {
 	}
 
 	static float absorb(LivingEntity target, Channel channel, float damage) {
+		return absorb(target, channel, damage, true);
+	}
+
+	static float absorb(LivingEntity target, Channel channel, float damage, boolean commit) {
 		if (damage <= 0 || !SeedOfLight.STANDALONE) return damage;
 		float available = remaining(target, channel);
 		if (available <= 0 || target.level().isClientSide()) return damage;
-		var data = target.getData(CombatAttachments.SHIELDS).copy();
 		float absorbed = Math.min(available, damage);
 		float left = available - absorbed;
-		write(data, channel, left, data.getCompoundOrEmpty(key(channel)).getFloatOr("maximum", 0));
-		target.setData(CombatAttachments.SHIELDS, data);
-		if (left == 0) {
-			target.removeEffect(effect(channel));
-			if (CONFIG.isLoaded() && IMMUNITY.get()) return 0;
+		if (commit) {
+			var data = target.getData(CombatAttachments.SHIELDS).copy();
+			write(data, channel, left, data.getCompoundOrEmpty(key(channel)).getFloatOr("maximum", 0));
+			target.setData(CombatAttachments.SHIELDS, data);
+			if (left == 0) {
+				target.removeEffect(effect(channel));
+			}
 		}
+		if (left == 0 && CONFIG.isLoaded() && IMMUNITY.get()) return 0;
 		return damage - absorbed;
+	}
+
+	private static class Hit {
+		private final LivingEntity target;
+		private final DamageSource source;
+		private final CombatHit pending;
+		private final float preview;
+		private DamageContainer container;
+
+		private Hit(LivingEntity target, DamageSource source, CombatHit pending, float preview) {
+			this.pending = pending;
+			this.preview = preview;
+			this.target = target;
+			this.source = source;
+		}
+
+		boolean matches(LivingEntity victim, DamageContainer incoming) {
+			if (target != victim || source != incoming.getSource()) return false;
+			// 即使嵌套伤害复用了来源，只有本次命中的容器已结算。
+			if (container == null) {
+				container = incoming;
+			}
+			return container == incoming;
+		}
 	}
 }
