@@ -29,16 +29,16 @@ public final class TextShaderRegistry {
 	private static final Map<Identifier, LayerProgram> LAYERS = new HashMap<>();
 	private static final Map<Identifier, Optional<String>> BODIES = new HashMap<>();
 	private static final Map<RenderPipeline, Map<GlyphProgram, RenderPipeline>> STACKS = new HashMap<>();
-	private static final Identifier TEMPLATE = SeedOfLight.id("core/text_stack");
-	private static final Identifier VERTEX = SeedOfLight.id("core/text_scanline");
+	private static final Identifier TEMPLATE = Identifier.fromNamespaceAndPath(SeedOfLight.ID, "core/text_stack");
+	private static final Identifier VERTEX = Identifier.fromNamespaceAndPath(SeedOfLight.ID, "core/text_scanline");
 	private static int serial;
 	static {
-		registerLayer(GlyphProgram.GRADIENT.id(), SeedOfLight.id("shaders/text/gradient.glsl"), 0);
-		registerLayer(GlyphProgram.SHINE.id(), SeedOfLight.id("shaders/text/shine.glsl"), 0);
-		registerLayer(GlyphProgram.WAVE.id(), null, SeedOfLight.id("shaders/text/wave.glsl"), 0, 1.5F);
+		registerLayer(GlyphProgram.GRADIENT.id(), Identifier.fromNamespaceAndPath(SeedOfLight.ID, "shaders/text/gradient.glsl"), 0);
+		registerLayer(GlyphProgram.SHINE.id(), Identifier.fromNamespaceAndPath(SeedOfLight.ID, "shaders/text/shine.glsl"), 0);
+		registerLayer(GlyphProgram.WAVE.id(), null, Identifier.fromNamespaceAndPath(SeedOfLight.ID, "shaders/text/wave.glsl"), 0, 1.5F);
 		register(SeedOfLight.id("scanline"), VERTEX, 3);
-		registerLayer(SeedOfLight.id("scanline"), SeedOfLight.id("shaders/text/scanline.glsl"), 3);
-		registerLayer(SeedOfLight.id("amber"), SeedOfLight.id("shaders/text/amber.glsl"), 3);
+		registerLayer(SeedOfLight.id("scanline"), Identifier.fromNamespaceAndPath(SeedOfLight.ID, "shaders/text/scanline.glsl"), 3);
+		registerLayer(SeedOfLight.id("amber"), Identifier.fromNamespaceAndPath(SeedOfLight.ID, "shaders/text/amber.glsl"), 3);
 	}
 	private TextShaderRegistry() {}
 
@@ -141,7 +141,8 @@ public final class TextShaderRegistry {
 		String finalFragment = TextShaderComposer.surface(fragment, program.layers(),
 				id -> program.outlinePass() || LAYERS.get(id).surface == null ? "" : BODIES.computeIfAbsent(LAYERS.get(id).surface, TextShaderRegistry::readBody).orElse(null));
 		if (finalFragment == null) return vanilla;
-		var id = SeedOfLight.id("generated/text_stack_" + serial++);
+
+		var id = Identifier.fromNamespaceAndPath(SeedOfLight.ID, "generated/text_stack_" + serial++);
 		var builder = vanilla.toBuilder().withUniform("Globals", UniformType.UNIFORM_BUFFER).withLocation(id).withVertexShader(id).withFragmentShader(id)
 				.withVertexFormat(GlyphVertices.FORMAT, vanilla.getVertexFormatMode());
 		if (program.outline() >= 0) builder.withShaderDefine("LC_OUTLINE", program.outline());
