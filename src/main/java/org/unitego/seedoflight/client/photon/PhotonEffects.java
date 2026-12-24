@@ -20,7 +20,7 @@ import java.util.Map;
 public final class PhotonEffects {
 	private static final int MAX_IDLE = 2;
 	private static final List<PhotonEffects> ACTIVE = new ArrayList<>();
-	private static final Map<Identifier, ArrayDeque<Player>> IDLE = new HashMap<>();
+	private static final Map<Identifier, ArrayDeque<Reusable>> IDLE = new HashMap<>();
 	private final ClientLevel level;
 	private final Identifier effect;
 	private final long deadline;
@@ -70,7 +70,7 @@ public final class PhotonEffects {
 			if (level == current && !player.ended()) {
 				if (!releasing && level.getGameTime() >= deadline) {
 					releasing = true;
-					if (player instanceof Photon photon) {
+					if (player instanceof Reusable photon) {
 						photon.requestRelease();
 					} else {
 						player.destroy(false);
@@ -83,7 +83,7 @@ public final class PhotonEffects {
 			LogUtils.getLogger().warn("Cannot update Photon effect {}", effect, failure);
 		}
 
-		if (player instanceof Photon photon && photon.canReuse(level)) {
+		if (player instanceof Reusable photon && photon.canReuse(level)) {
 			park(photon);
 		} else {
 			close();
@@ -95,7 +95,7 @@ public final class PhotonEffects {
 		var queue = IDLE.get(id);
 		while (queue != null && !queue.isEmpty()) {
 			var player = queue.removeFirst();
-			if (player instanceof Photon photon && photon.canBorrow(game.level)) {
+			if (player.canReuse(game.level)) {
 				return player;
 			}
 			close(player);
@@ -106,7 +106,7 @@ public final class PhotonEffects {
 		return null;
 	}
 
-	private static void park(Photon photon) {
+	private static void park(Reusable photon) {
 		try {
 			photon.destroy(true);
 			var queue = IDLE.computeIfAbsent(photon.id(), _ -> new ArrayDeque<>());
@@ -132,7 +132,7 @@ public final class PhotonEffects {
 		});
 		IDLE.values().removeIf(queue -> {
 			queue.removeIf(player -> {
-				if (!(player instanceof Photon photon) || photon.level() != level) {
+				if (player.level() != level) {
 					return false;
 				}
 				close(player);
@@ -157,7 +157,7 @@ public final class PhotonEffects {
 		try {
 			player.destroy(true);
 		} catch (RuntimeException | LinkageError failure) {
-			var id = player instanceof Photon photon ? photon.id() : null;
+			var id = player instanceof Reusable photon ? photon.id() : null;
 			LogUtils.getLogger().warn("Cannot release Photon effect {}", id, failure);
 		}
 	}
@@ -168,9 +168,16 @@ public final class PhotonEffects {
 		void destroy(boolean force);
 	}
 
+	private interface Reusable extends Player {
+		Identifier id();
+		ClientLevel level();
+		boolean canReuse(ClientLevel current);
+		void requestRelease();
+	}
+
 	// 缺装时客户端仍会接收事件，只有实际播放才加载 Photon 类型。
 	private record Photon(ClientLevel level, Identifier id, FX definition, FXRuntime runtime)
-			implements Player, IEffectExecutor {
+			implements Reusable, IEffectExecutor {
 		private static Player create(Minecraft game, Identifier id) {
 			if (game.getResourceManager().getResource(FXHelper.fileLocation(id)).isEmpty()) {
 				return null;
@@ -195,15 +202,11 @@ public final class PhotonEffects {
 			return !runtime.isTracked() || FXHelper.getCachedFX(id) != definition || runtime.isFinished();
 		}
 
-		private boolean canBorrow(ClientLevel current) {
+		@Override public boolean canReuse(ClientLevel current) {
 			return level == current && FXHelper.getCachedFX(id) == definition;
 		}
 
-		private boolean canReuse(ClientLevel current) {
-			return level == current && FXHelper.getCachedFX(id) == definition;
-		}
-
-		private void requestRelease() {
+		@Override public void requestRelease() {
 			if (runtime.sections().hasRelease()) {
 				runtime.sections().release();
 			} else {

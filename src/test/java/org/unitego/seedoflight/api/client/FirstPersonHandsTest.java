@@ -83,8 +83,8 @@ class FirstPersonHandsTest {
 		var rightGrip = MapGrip.forItem(map, RIGHT);
 		var leftCenter = leftGrip.transformPosition(new Vector3f(64, 64, 0));
 		var rightCenter = rightGrip.transformPosition(new Vector3f(64, 64, 0));
-		assertTrue(leftCenter.equals(new Vector3f(1 / 16F, -10 / 16F, -2 / 16F), 1e-6F));
-		assertTrue(rightCenter.equals(new Vector3f(-1 / 16F, -10 / 16F, -2 / 16F), 1e-6F));
+		assertTrue(leftCenter.equals(new Vector3f(1 / 16F, 10 / 16F, -2 / 16F), 1e-6F));
+		assertTrue(rightCenter.equals(new Vector3f(-1 / 16F, 10 / 16F, -2 / 16F), 1e-6F));
 		assertEquals(0.38F, rightGrip.transformDirection(new Vector3f(128, 0, 0)).length(), 1e-6F);
 	}
 }

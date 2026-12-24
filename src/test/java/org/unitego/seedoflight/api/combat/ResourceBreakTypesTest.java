@@ -2,6 +2,7 @@ package org.unitego.seedoflight.api.combat;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
@@ -120,7 +121,7 @@ class ResourceBreakTypesTest {
 		speed.setBaseValue(1);
 		when(actor.getAttribute(Attributes.MOVEMENT_SPEED)).thenReturn(speed);
 		when(actor.isUsingItem()).thenReturn(true);
-		when(actor.getUseItem()).thenReturn(new ItemStack(Items.BOW));
+		when(actor.getUseItem()).thenReturn(new ItemStack(Holder.direct(Items.BOW, DataComponentMap.EMPTY)));
 		CombatResources.resolve(actor, Map.of(Channel.SPIRIT, 40F));
 		assertEquals(0.5, speed.getValue());
 		NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(actor));
