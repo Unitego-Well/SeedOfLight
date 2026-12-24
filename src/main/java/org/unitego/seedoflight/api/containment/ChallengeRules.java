@@ -38,7 +38,7 @@ public record ChallengeRules(boolean enabled, int duration, int width, int quota
 			Codec.intRange(1, 512).fieldOf("width").forGetter(ChallengeRules::width),
 			Codec.intRange(1, 10).fieldOf("quota").forGetter(ChallengeRules::quota),
 			Codec.intRange(1, 10).optionalFieldOf("multiplier", 10).forGetter(ChallengeRules::multiplier),
-			Codec.intRange(20, 72000).optionalFieldOf("reinforce_ticks", 100).forGetter(ChallengeRules::reinforceTicks),
+			Codec.intRange(1, 72000).optionalFieldOf("reinforce_ticks", 100).forGetter(ChallengeRules::reinforceTicks),
 			Codec.intRange(1, Integer.MAX_VALUE).optionalFieldOf("meltdown_threshold", 3).forGetter(ChallengeRules::meltdownThreshold),
 			Codec.intRange(0, 64).optionalFieldOf("echo_shards", 0).forGetter(ChallengeRules::echoShards),
 			ResourceKey.codec(Registries.LOOT_TABLE).optionalFieldOf("loot_table").forGetter(ChallengeRules::lootTable)
@@ -56,7 +56,7 @@ public record ChallengeRules(boolean enabled, int duration, int width, int quota
 	public ChallengeRules {
 		Objects.requireNonNull(lootTable);
 		if (duration < 20 || duration > 1728000 || width < 1 || width > 512 || quota < 1 || quota > 10
-				|| multiplier < 1 || multiplier > 10 || reinforceTicks < 20 || reinforceTicks > 72000
+				|| multiplier < 1 || multiplier > 10 || reinforceTicks < 1 || reinforceTicks > 72000
 				|| meltdownThreshold < 1 || echoShards < 0 || echoShards > 64) throw new IllegalArgumentException("Invalid challenge rules");
 	}
 

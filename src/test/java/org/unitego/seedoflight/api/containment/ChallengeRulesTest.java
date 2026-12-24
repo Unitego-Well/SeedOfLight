@@ -36,6 +36,16 @@ class ChallengeRulesTest {
 		assertTrue(ChallengeRules.CODEC.parse(JsonOps.INSTANCE, invalid).error().isPresent());
 	}
 
+	@Test void legacyReinforcementIntervalAllowsOneTickButRejectsZero() {
+		var config = JsonParser.parseString("""
+				{"enabled":true,"duration":20,"width":1,"quota":1,"reinforce_ticks":1}
+				""").getAsJsonObject();
+		assertEquals(1, ChallengeRules.CODEC.parse(JsonOps.INSTANCE, config).getOrThrow().reinforceTicks());
+		config.addProperty("reinforce_ticks", 0);
+		assertTrue(ChallengeRules.CODEC.parse(JsonOps.INSTANCE, config).error().isPresent());
+		assertThrows(IllegalArgumentException.class, () -> new ChallengeRules(true, 20, 1, 1, 1, 0, 3, 0));
+	}
+
 	@Test void entityLootTablesOverrideShardsWithoutChangingOtherDefaults() {
 		var table = ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse("example:entities/bonus"));
 		var facility = FacilityRules.CODEC.parse(JsonOps.INSTANCE,
