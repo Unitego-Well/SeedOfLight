@@ -9,6 +9,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.Identifier;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
+import org.unitego.seedoflight.api.client.WorldEffects;
 import org.unitego.seedoflight.api.volume.SdfPlacement;
 
 import java.util.ArrayDeque;
@@ -17,7 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public final class PhotonEffects {
+public class PhotonEffects implements WorldEffects.Playback {
 	private static final int MAX_IDLE = 2;
 	private static final List<PhotonEffects> ACTIVE = new ArrayList<>();
 	private static final Map<Identifier, ArrayDeque<Reusable>> IDLE = new HashMap<>();
@@ -26,6 +28,7 @@ public final class PhotonEffects {
 	private final long deadline;
 	private final Player player;
 	private boolean releasing;
+	private boolean retired;
 
 	private PhotonEffects(ClientLevel level, Identifier effect, int maxTicks, Player player) {
 		this.level = level;
@@ -35,26 +38,48 @@ public final class PhotonEffects {
 	}
 
 	public static boolean play(Minecraft game, Identifier effect, SdfPlacement placement, int maxTicks) {
+		return open(game, effect, placement, maxTicks) != null;
+	}
+
+	public static @Nullable PhotonEffects open(Minecraft game, Identifier effect, SdfPlacement placement, int maxTicks) {
 		var player = borrow(game, effect);
 		if (player == null) {
 			player = Photon.create(game, effect);
 		}
-		if (player == null) {
-			return false;
-		}
-
-		start(game.level, effect, placement, maxTicks, player);
-		return true;
+		return player == null ? null : start(game.level, effect, placement, maxTicks, player);
 	}
 
-	static void start(ClientLevel level, Identifier effect, SdfPlacement placement, int maxTicks, Player player) {
+	static PhotonEffects start(ClientLevel level, Identifier effect, SdfPlacement placement, int maxTicks, Player player) {
 		var playback = new PhotonEffects(level, effect, maxTicks, player);
 		try {
 			player.emit(placement);
 			ACTIVE.add(playback);
+			return playback;
 		} catch (RuntimeException | LinkageError failure) {
 			playback.close();
 			throw failure;
+		}
+	}
+
+	@Override public void scale(double scale) {
+		if (retired || !Double.isFinite(scale) || scale <= 0 || scale > Float.MAX_VALUE) return;
+
+		player.scale((float) scale);
+	}
+
+	@Override public void release() {
+		if (retired || releasing) return;
+
+		releasing = true;
+		try {
+			if (player instanceof Reusable photon) {
+				photon.requestRelease();
+			} else {
+				player.destroy(false);
+			}
+		} catch (RuntimeException | LinkageError failure) {
+			LogUtils.getLogger().warn("Cannot release Photon effect {}", effect, failure);
+			close();
 		}
 	}
 
@@ -66,24 +91,21 @@ public final class PhotonEffects {
 	}
 
 	private boolean retire(ClientLevel current) {
+		if (retired) return true;
+
 		try {
 			if (level == current && !player.ended()) {
-				if (!releasing && level.getGameTime() >= deadline) {
-					releasing = true;
-					if (player instanceof Reusable photon) {
-						photon.requestRelease();
-					} else {
-						player.destroy(false);
-					}
+				if (level.getGameTime() >= deadline) {
+					release();
 				}
-
-				return false;
+				return retired;
 			}
 		} catch (RuntimeException | LinkageError failure) {
 			LogUtils.getLogger().warn("Cannot update Photon effect {}", effect, failure);
 		}
 
-		if (player instanceof Reusable photon && photon.canReuse(level)) {
+		if (level == current && player instanceof Reusable photon && photon.canReuse(current)) {
+			retired = true;
 			park(photon);
 		} else {
 			close();
@@ -150,6 +172,9 @@ public final class PhotonEffects {
 	}
 
 	private void close() {
+		if (retired) return;
+
+		retired = true;
 		close(player);
 	}
 
@@ -164,6 +189,7 @@ public final class PhotonEffects {
 
 	interface Player {
 		void emit(SdfPlacement placement);
+		void scale(float scale);
 		boolean ended();
 		void destroy(boolean force);
 	}
@@ -193,8 +219,12 @@ public final class PhotonEffects {
 			var anchor = placement.anchor();
 			runtime.root.updatePos(new Vector3f((float) anchor.x, (float) anchor.y, (float) anchor.z));
 			runtime.root.updateRotation(placement.rotation());
-			runtime.root.updateScale(new Vector3f((float) placement.scale()));
+			scale((float) placement.scale());
 			runtime.emit(this);
+		}
+
+		@Override public void scale(float scale) {
+			runtime.root.updateScale(new Vector3f(scale));
 		}
 
 		@Override public boolean ended() {

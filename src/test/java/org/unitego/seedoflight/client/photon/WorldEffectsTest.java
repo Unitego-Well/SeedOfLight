@@ -84,6 +84,25 @@ class WorldEffectsTest {
 		}
 	}
 
+	@Test void anOldHandleCannotReleaseOrResizeAReusedPlayer() {
+		var player = mock(Player.class);
+		var first = PhotonEffects.start(level, SLASH, PLACEMENT, 100, player);
+		first.scale(0.85);
+		first.release();
+		first.release();
+		verify(player).scale(0.85F);
+		verify(player).destroy(false);
+
+		PhotonEffects.unload(level);
+		var second = PhotonEffects.start(level, SLASH, PLACEMENT, 100, player);
+		first.scale(0.95);
+		first.release();
+		verify(player, never()).scale(0.95F);
+		verify(player).destroy(false);
+		second.release();
+		verify(player, times(2)).destroy(false);
+	}
+
 	@Test void unloadTargetsOnlyItsLevelAndReloadReleasesRemainingPlayersOnce() {
 		var previous = mock(ClientLevel.class, withSettings().mockMaker(MockMakers.INLINE));
 		var old = mock(Player.class);
